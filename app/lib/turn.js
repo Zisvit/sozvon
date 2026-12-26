@@ -1,3 +1,4 @@
+// @ts-check
 import crypto from 'node:crypto';
 
 export function makeTurnCredentials(secret, peerId, { ttlSec = 3600, now = Date.now() } = {}) {

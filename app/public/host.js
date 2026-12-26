@@ -1,4 +1,4 @@
-import { $, announce, api, bindNetworkBanner, copyText, generateChatKey, h, icon, initMotion, initSeasonalDecor, recallChatKey, rememberChatKey, toast, withChatKey } from './shared.js';
+import { $, announce, api, bindNetworkBanner, copyText, generateChatKey, h, initMotion, initSeasonalDecor, recallChatKey, rememberChatKey, toast, withChatKey } from './shared.js';
 
 const els = {
   loginView: $('#loginView'),
@@ -15,15 +15,21 @@ const els = {
   refreshBtn: $('#refreshBtn'),
   createRoomBtn: $('#createRoomBtn'),
   roomLimitSelect: $('#roomLimitSelect'),
+  publicCreateRoomBtn: $('#publicCreateRoomBtn'),
+  publicRoomLimitSelect: $('#publicRoomLimitSelect'),
+  publicRoomEmpty: $('#publicRoomEmpty'),
+  publicRoomInfo: $('#publicRoomInfo'),
 };
 
 let rooms = [];
+let myRoom = null;
+let isAdmin = false;
 let loadingRoom = false;
 let chatKeyRaw = '';
 
 bindNetworkBanner();
 initMotion();
-  initSeasonalDecor();
+initSeasonalDecor();
 
 function setLoginError(message) {
   if (!els.loginError) return;
@@ -36,14 +42,12 @@ function showLogin() {
   if (els.dashboardView) els.dashboardView.hidden = true;
   if (els.topbarAuthed) els.topbarAuthed.hidden = true;
   setLoginError('');
-  if (els.passwordInput) els.passwordInput.value = '';
 }
 
 function showDashboard() {
   if (els.loginView) els.loginView.hidden = true;
   if (els.dashboardView) els.dashboardView.hidden = false;
   if (els.topbarAuthed) els.topbarAuthed.hidden = false;
-  loadRooms();
 }
 
 function shareLink(room) {
@@ -60,10 +64,42 @@ async function ensureChatKey() {
     const generated = await generateChatKey();
     chatKeyRaw = generated.raw;
     rememberChatKey(chatKeyRaw);
-  } catch {
-    chatKeyRaw = '';
-  }
+  } catch { chatKeyRaw = ''; }
   return chatKeyRaw;
+}
+
+function roomCard(room, { admin = false } = {}) {
+  const link = shareLink(room);
+  const max = Number(room?.maxParticipants) || 4;
+  const total = Number(room?.totalParticipants) || 1;
+  const pending = Number(room?.pending) || 0;
+  const hostOnline = !!room?.hostOnline;
+  const roomId = room?.roomId || room?.id || '';
+  const base = (document.documentElement.dataset.base || '').replace(/\/$/, '');
+  const openHref = `${base}/room${roomId ? `?roomId=${encodeURIComponent(roomId)}` : ''}`;
+  const meta = h('div', { class: 'room-item__meta' },
+    h('span', { class: `badge ${hostOnline ? 'badge--ok' : 'badge--warn'}` }, hostOnline ? 'пульт подключён' : 'пульт не открыт'),
+    h('span', { class: 'muted small' }, `участников: ${total}/${max}`),
+    h('span', { class: 'muted small' }, `заявок: ${pending}`),
+    h('span', { class: 'muted small room-item__id' }, `id: ${roomId.slice(0, 8)}`),
+  );
+  const linkRow = h('div', { class: 'copyrow' },
+    h('input', { class: 'copyrow__input', type: 'text', readonly: true, value: link, 'aria-label': 'Ссылка для гостей' }),
+    h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'data-action': 'copy', 'data-link': link }, 'Копировать'),
+  );
+  const actions = h('div', { class: 'room-actions room-actions--compact' },
+    h('a', { class: 'btn btn--primary btn--sm', href: openHref }, admin ? 'Открыть комнату' : 'Открыть пульт'),
+    h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'end', 'data-room-id': roomId, 'data-scope': admin ? 'admin' : 'mine' }, 'Завершить'),
+  );
+  return h('article', { class: 'room-item' },
+    h('div', { class: 'room-item__head' },
+      h('div', {}, h('p', { class: 'eyebrow' }, admin ? 'Комната' : 'Моя комната'), h('h3', { class: 'room-item__title' }, 'Курилка')),
+      h('span', { class: `badge ${room?.active ? 'badge--live' : 'badge--muted'}` }, room?.active ? 'Активна' : 'Закрыта'),
+    ),
+    meta,
+    linkRow,
+    actions,
+  );
 }
 
 function renderRooms() {
@@ -71,43 +107,22 @@ function renderRooms() {
   els.roomsList.replaceChildren();
   const list = Array.isArray(rooms) ? rooms : [];
   if (els.roomsEmpty) els.roomsEmpty.hidden = list.length > 0;
-  for (const room of list) {
-    const link = shareLink(room);
-    const max = Number(room?.maxParticipants) || 4;
-    const total = Number(room?.totalParticipants) || 1;
-    const pending = Number(room?.pending) || 0;
-    const hostOnline = !!room?.hostOnline;
-    const roomId = room?.roomId || room?.id || '';
-    const openHref = `${(document.documentElement.dataset.base || '').replace(/\/$/, '')}/room${roomId ? `?roomId=${encodeURIComponent(roomId)}` : ''}`;
+  for (const room of list) els.roomsList.appendChild(roomCard(room, { admin: true }));
+}
 
-    const meta = h('div', { class: 'room-item__meta' },
-      h('span', { class: `badge ${hostOnline ? 'badge--ok' : 'badge--warn'}` }, hostOnline ? 'пульт подключён' : 'пульт не открыт'),
-      h('span', { class: 'muted small' }, `участников: ${total}/${max}`),
-      h('span', { class: 'muted small' }, `заявок: ${pending}`),
-      h('span', { class: 'muted small room-item__id' }, `id: ${roomId.slice(0, 8)}`),
-    );
-
-    const linkRow = h('div', { class: 'copyrow' },
-      h('input', { class: 'copyrow__input', type: 'text', readonly: true, value: link, 'aria-label': 'Ссылка для гостей' }),
-      h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'data-action': 'copy', 'data-link': link }, 'Копировать'),
-    );
-
-    const actions = h('div', { class: 'room-actions room-actions--compact' },
-      h('a', { class: 'btn btn--primary btn--sm', href: openHref }, 'Открыть пульт'),
-      h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'end', 'data-room-id': roomId }, 'Завершить'),
-    );
-
-    const item = h('article', { class: 'room-item' },
-      h('div', { class: 'room-item__head' },
-        h('div', {}, h('p', { class: 'eyebrow' }, 'Комната'), h('h3', { class: 'room-item__title' }, 'Курилка')),
-        h('span', { class: `badge ${room?.active ? 'badge--live' : 'badge--muted'}` }, room?.active ? 'Активна' : 'Закрыта'),
-      ),
-      meta,
-      linkRow,
-      actions,
-    );
-    els.roomsList.appendChild(item);
+function renderMyRoom() {
+  if (!els.publicRoomInfo || !els.publicRoomEmpty) return;
+  els.publicRoomInfo.replaceChildren();
+  if (!myRoom) {
+    els.publicRoomEmpty.hidden = false;
+    els.publicRoomInfo.hidden = true;
+    if (els.publicCreateRoomBtn) { els.publicCreateRoomBtn.disabled = false; els.publicCreateRoomBtn.textContent = 'Создать комнату'; }
+    return;
   }
+  els.publicRoomEmpty.hidden = true;
+  els.publicRoomInfo.hidden = false;
+  els.publicRoomInfo.appendChild(roomCard(myRoom, { admin: false }));
+  if (els.publicCreateRoomBtn) { els.publicCreateRoomBtn.disabled = true; els.publicCreateRoomBtn.textContent = 'Комната уже создана'; }
 }
 
 async function loadRooms({ silent = false } = {}) {
@@ -115,23 +130,16 @@ async function loadRooms({ silent = false } = {}) {
   loadingRoom = true;
   try {
     const { res, data } = await api('/api/host/rooms');
-    if (res.status === 401) { showLogin(); return; }
-    if (!res.ok) {
-      // fallback to single-room endpoint
-      const r2 = await api('/api/host/room');
-      if (r2.res.ok) {
-        const room = r2.data?.room;
-        rooms = room && room.active ? [room] : [];
-        if (rooms.length) await ensureChatKey();
-        renderRooms();
-        return;
-      }
-      if (!silent) toast('Не удалось загрузить комнаты', 'error');
+    if (res.status === 401) { isAdmin = false; rooms = []; renderRooms(); showLogin(); return; }
+    if (res.ok) {
+      isAdmin = true;
+      rooms = Array.isArray(data?.rooms) ? data.rooms : [];
+      if (rooms.length || myRoom) await ensureChatKey();
+      renderRooms();
+      showDashboard();
       return;
     }
-    rooms = Array.isArray(data?.rooms) ? data.rooms : [];
-    if (rooms.length) await ensureChatKey();
-    renderRooms();
+    if (!silent) toast('Не удалось загрузить комнаты', 'error');
   } catch {
     if (!silent) toast('Нет связи с сервером. Попробуйте ещё раз.', 'error');
   } finally {
@@ -139,13 +147,19 @@ async function loadRooms({ silent = false } = {}) {
   }
 }
 
-async function checkSession() {
+async function loadMe() {
   try {
-    const { res, data } = await api('/api/host/me');
-    if (res.ok && data?.authenticated) showDashboard();
+    const { res, data } = await api('/api/me');
+    if (!res.ok) { showLogin(); renderMyRoom(); return; }
+    isAdmin = !!data?.admin;
+    myRoom = data?.room?.active ? data.room : null;
+    if (myRoom) await ensureChatKey();
+    renderMyRoom();
+    if (isAdmin) { showDashboard(); await loadRooms({ silent: true }); }
     else showLogin();
   } catch {
     showLogin();
+    renderMyRoom();
     toast('Нет связи с сервером', 'error');
   }
 }
@@ -166,15 +180,11 @@ if (els.loginForm) {
     event.preventDefault();
     setLoginError('');
     const password = els.passwordInput ? els.passwordInput.value : '';
-    if (!password) {
-      setLoginError('Введите пароль Zisvit');
-      if (els.passwordInput) els.passwordInput.focus();
-      return;
-    }
+    if (!password) { setLoginError('Введите пароль Zisvit'); els.passwordInput?.focus(); return; }
     if (els.loginSubmit) { els.loginSubmit.disabled = true; els.loginSubmit.setAttribute('aria-busy', 'true'); }
     try {
       const { res, data } = await api('/api/host/login', { method: 'POST', body: { password } });
-      if (res.ok) { if (els.passwordInput) els.passwordInput.value = ''; showDashboard(); return; }
+      if (res.ok) { if (els.passwordInput) els.passwordInput.value = ''; await loadMe(); return; }
       if (res.status === 429 || data?.error === 'rate_limited') setLoginError('Слишком много попыток входа. Подождите минуту и попробуйте снова.');
       else if (res.status === 401 || data?.error === 'invalid_password') setLoginError('Неверный пароль. Проверьте раскладку и попробуйте снова.');
       else if (res.status === 403) setLoginError('Запрос отклонён. Обновите страницу и попробуйте снова.');
@@ -193,42 +203,46 @@ if (els.logoutBtn) {
   els.logoutBtn.addEventListener('click', async () => {
     els.logoutBtn.disabled = true;
     try { await api('/api/host/logout', { method: 'POST' }); } catch {}
-    finally { els.logoutBtn.disabled = false; showLogin(); toast('Вы вышли из панели Zisvit'); }
+    finally { els.logoutBtn.disabled = false; isAdmin = false; rooms = []; renderRooms(); showLogin(); toast('Вы вышли из панели Zisvit'); }
   });
+}
+
+async function createRoom({ maxParticipants, admin = false }) {
+  const { res, data } = await api('/api/rooms', { method: 'POST', body: { maxParticipants } });
+  if (res.status === 201 && data?.room) {
+    await ensureChatKey();
+    if (admin) { toast('Комната создана', 'ok'); await loadRooms({ silent: true }); }
+    else { myRoom = data.room; renderMyRoom(); toast('Комната создана. Ссылка готова.', 'ok'); announce('Комната создана. Ссылка готова.'); }
+    return;
+  }
+  if (res.status === 400 && data?.error === 'bad_limit') { toast(data?.message || 'Некорректный лимит участников (2–6).', 'error'); return; }
+  if (res.status === 409) {
+    if (data?.error === 'owner_room_exists' && data?.room) { myRoom = data.room; renderMyRoom(); toast('У вас уже есть активная комната', 'info'); return; }
+    if (admin) await loadRooms({ silent: true });
+    const msg = data?.error === 'room_limit' ? 'Достигнут лимит комнат на сервере' : 'Комната уже существует';
+    toast(msg, 'info');
+    return;
+  }
+  if (res.status === 401) { if (admin) { showLogin(); toast('Сессия истекла. Войдите снова.', 'error'); } else toast('Не удалось создать комнату', 'error'); return; }
+  if (res.status === 429) { toast('Слишком много попыток. Подождите немного.', 'error'); return; }
+  toast('Не удалось создать комнату. Попробуйте ещё раз.', 'error');
 }
 
 if (els.createRoomBtn) {
   els.createRoomBtn.addEventListener('click', async () => {
-    els.createRoomBtn.disabled = true;
-    els.createRoomBtn.setAttribute('aria-busy', 'true');
-    try {
-      const maxParticipants = Number(els.roomLimitSelect?.value || 4);
-      const { res, data } = await api('/api/rooms', { method: 'POST', body: { maxParticipants } });
-      if (res.status === 201 && data?.room) {
-        await ensureChatKey();
-        toast('Комната создана', 'ok');
-        announce('Комната создана. Ссылка готова.');
-        await loadRooms({ silent: true });
-        return;
-      }
-      if (res.status === 400 && data?.error === 'bad_limit') {
-        toast(data?.message || 'Некорректный лимит участников (2–6).', 'error');
-        return;
-      }
-      if (res.status === 409) {
-        await loadRooms({ silent: true });
-        const msg = data?.error === 'room_limit' ? 'Достигнут лимит комнат' : 'Комната уже существует';
-        toast(msg, 'info');
-        return;
-      }
-      if (res.status === 401) { showLogin(); toast('Сессия истекла. Войдите снова.', 'error'); return; }
-      toast('Не удалось создать комнату. Попробуйте ещё раз.', 'error');
-    } catch {
-      toast('Нет связи с сервером. Попробуйте ещё раз.', 'error');
-    } finally {
-      els.createRoomBtn.disabled = false;
-      els.createRoomBtn.removeAttribute('aria-busy');
-    }
+    els.createRoomBtn.disabled = true; els.createRoomBtn.setAttribute('aria-busy', 'true');
+    try { await createRoom({ maxParticipants: Number(els.roomLimitSelect?.value || 4), admin: true }); }
+    catch { toast('Нет связи с сервером. Попробуйте ещё раз.', 'error'); }
+    finally { els.createRoomBtn.disabled = false; els.createRoomBtn.removeAttribute('aria-busy'); }
+  });
+}
+
+if (els.publicCreateRoomBtn) {
+  els.publicCreateRoomBtn.addEventListener('click', async () => {
+    els.publicCreateRoomBtn.disabled = true; els.publicCreateRoomBtn.setAttribute('aria-busy', 'true');
+    try { await createRoom({ maxParticipants: Number(els.publicRoomLimitSelect?.value || 4), admin: false }); }
+    catch { toast('Нет связи с сервером. Попробуйте ещё раз.', 'error'); }
+    finally { els.publicCreateRoomBtn.disabled = false; els.publicCreateRoomBtn.removeAttribute('aria-busy'); if (myRoom) { els.publicCreateRoomBtn.disabled = true; } }
   });
 }
 
@@ -239,30 +253,34 @@ if (els.refreshBtn) {
   });
 }
 
-if (els.roomsList) {
-  els.roomsList.addEventListener('click', async (e) => {
-    const btn = e.target.closest('button[data-action]');
-    if (!btn) return;
-    const action = btn.dataset.action;
-    if (action === 'copy') {
-      const link = btn.dataset.link || '';
-      const copied = await copyText(link);
-      if (copied) { toast('Ссылка скопирована', 'ok'); announce('Ссылка скопирована'); }
-      else toast('Не удалось скопировать', 'error');
-      return;
-    }
-    if (action === 'end') {
-      const roomId = btn.dataset.roomId || '';
-      if (!roomId) return;
-      btn.disabled = true;
-      try {
-        const { res } = await api(`/api/host/room?roomId=${encodeURIComponent(roomId)}`, { method: 'DELETE' });
-        if (res.ok || res.status === 404) { toast('Комната завершена', 'ok'); await loadRooms({ silent: true }); }
-        else toast('Не удалось завершить комнату', 'error');
-      } catch { toast('Нет связи с сервером', 'error'); }
-      finally { btn.disabled = false; }
-    }
-  });
+async function handleRoomActionClick(e) {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  if (action === 'copy') {
+    const link = btn.dataset.link || '';
+    const copied = await copyText(link);
+    if (copied) { toast('Ссылка скопирована', 'ok'); announce('Ссылка скопирована'); }
+    else toast('Не удалось скопировать', 'error');
+    return;
+  }
+  if (action === 'end') {
+    const roomId = btn.dataset.roomId || '';
+    if (!roomId) return;
+    btn.disabled = true;
+    try {
+      const { res } = await api(`/api/host/room?roomId=${encodeURIComponent(roomId)}`, { method: 'DELETE' });
+      if (res.ok || res.status === 404) {
+        toast('Комната завершена', 'ok');
+        if (btn.dataset.scope === 'mine') { myRoom = null; renderMyRoom(); }
+        else await loadRooms({ silent: true });
+      } else toast('Не удалось завершить комнату', 'error');
+    } catch { toast('Нет связи с сервером', 'error'); }
+    finally { btn.disabled = false; }
+  }
 }
 
-checkSession();
+if (els.roomsList) els.roomsList.addEventListener('click', handleRoomActionClick);
+if (els.publicRoomInfo) els.publicRoomInfo.addEventListener('click', handleRoomActionClick);
+
+loadMe();

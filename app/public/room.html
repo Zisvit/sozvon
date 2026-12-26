@@ -8,7 +8,7 @@
   <title>Курилка — пульт комнаты</title>
   <link rel="icon" href="{{BASE}}/icons/logo.svg" type="image/svg+xml">
   <link rel="manifest" href="{{BASE}}/manifest.webmanifest">
-  <link rel="stylesheet" href="{{BASE}}/styles.css">
+  <link rel="stylesheet" href="{{BASE}}/styles.css?v={{VER}}">
 </head>
 <body class="page page--room">
   <a class="skip-link" href="#tiles">Перейти к участникам</a>
@@ -307,7 +307,7 @@
     </div>
   </dialog>
   <script src="{{BASE}}/qrcode.js"></script>
-  <script type="module" src="{{BASE}}/room.js"></script>
+  <script type="module" src="{{BASE}}/room.js?v={{VER}}"></script>
   <div id="screenPreviewFloat" class="screen-preview-float" hidden>
     <video id="screenPreviewVideo" autoplay playsinline muted disablepictureinpicture aria-label="Превью вашего экрана"></video>
     <span class="screen-preview-float__label">Ваш экран · нажмите для полного экрана</span>

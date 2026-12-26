@@ -64,9 +64,23 @@ export class RoomManager {
     if (this.logger && typeof this.logger.info === 'function') this.logger.info(message);
   }
 
-  createRoom(maxParticipants) {
+  getRoomByOwner(ownerId) {
+    if (typeof ownerId !== 'string' || !ownerId) return null;
+    for (const room of this.rooms.values()) {
+      if (room.ownerId === ownerId) return room;
+    }
+    return null;
+  }
+
+  createRoom(maxParticipants, { ownerId = null } = {}) {
     if (this.rooms.size >= 5) {
       throw new RoomError('ROOM_LIMIT', 'Слишком много активных комнат (макс. 5)');
+    }
+    if (ownerId) {
+      const existing = this.getRoomByOwner(ownerId);
+      if (existing) {
+        throw new RoomError('OWNER_ROOM_EXISTS', 'У вас уже есть активная комната');
+      }
     }
     let max = this.config.maxParticipants;
     if (maxParticipants !== undefined && maxParticipants !== null && maxParticipants !== '') {
@@ -79,6 +93,7 @@ export class RoomManager {
     const token = crypto.randomBytes(32).toString('base64url');
     const room = {
       id: randomId('room'),
+      ownerId: ownerId || null,
       token,
       tokenHash: crypto.createHash('sha256').update(token, 'utf8').digest(),
       createdAt: Date.now(),
@@ -95,7 +110,7 @@ export class RoomManager {
       resumeEntries: new Map(),
     };
     this.rooms.set(room.id, room);
-    this.log(`room created ${room.id} max=${max}`);
+    this.log(`room created ${room.id} max=${max} owner=${ownerId ? 'yes' : 'admin'}`);
     return room;
   }
 
@@ -223,13 +238,23 @@ export class RoomManager {
   }
 
   hostAttach(client, roomId = null) {
-    if (!client.hostAuthenticated) {
+    const isAdmin = !!client.hostAuthenticated;
+    const ownerId = typeof client.ownerId === 'string' && client.ownerId ? client.ownerId : null;
+    if (!isAdmin && !ownerId) {
       throw new RoomError('UNAUTHORIZED', 'Требуется вход хоста');
     }
-    const room = (typeof roomId === 'string' && roomId) ? this.rooms.get(roomId) : this.activeRoom;
+    let room = null;
+    if (typeof roomId === 'string' && roomId) room = this.rooms.get(roomId) || null;
+    else if (isAdmin) room = this.activeRoom;
+    else room = this.getRoomByOwner(ownerId);
+
     if (!room) {
       client.send({ type: 'error', code: 'NO_ROOM', message: 'Нет активной комнаты' });
       return;
+    }
+    const isOwner = !!(ownerId && room.ownerId && ownerId === room.ownerId);
+    if (!isAdmin && !isOwner) {
+      throw new RoomError('UNAUTHORIZED', 'Требуется вход хоста');
     }
     const prev = room.host.client;
     let replaced = false;

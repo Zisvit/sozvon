@@ -10,7 +10,10 @@
   "scripts": {
     "start": "node app/server.js",
     "test": "node --test app/test/",
-    "test:unit": "node --test app/test/*.test.js"
+    "test:unit": "node --test app/test/*.test.js",
+    "check": "node --input-type=module -e \"import fs from 'fs';import path from 'path';import {execSync} from 'child_process';function walk(d){let o=[];for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name); if(e.isDirectory())o.push(...walk(p)); else if(p.endsWith('.js')) o.push(p);}return o;} const files=[...walk('app/lib'),...walk('app/test'),...walk('app/public').filter(f=>!f.endsWith('qrcode.js')),'app/server.js']; for(const f of files){execSync('node --check '+JSON.stringify(f),{stdio:'inherit'});} console.log('ok',files.length,'files');\"",
+    "test:e2e": "node scripts/smoke.mjs",
+    "test:all": "npm run check && npm test && npm run test:e2e"
   },
   "dependencies": {
     "ws": "^8.18.0"

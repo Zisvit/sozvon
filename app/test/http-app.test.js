@@ -234,3 +234,57 @@ test('unknown api path returns json 404 and token is not logged', async (t) => {
   const cookie = signSession('0123456789012345678901234567890123456789');
   assert.ok(cookie);
 });
+
+function cookieFrom(res) {
+  const set = res.headers.get('set-cookie') || '';
+  const m = set.match(/vc_owner=([^;]+)/);
+  return m ? `vc_owner=${m[1]}` : '';
+}
+
+test('public can create one room, owner cookie limits to one, admin sees all rooms', async (t) => {
+  const { server, staticDir } = setup();
+  t.after(() => { server.close(); fs.rmSync(staticDir, { recursive: true, force: true }); });
+  const base = await listen(server);
+
+  // public create (no auth)
+  const c1 = await request(base, 'POST', '/call/api/rooms', { body: { maxParticipants: 4 } });
+  assert.equal(c1.status, 201);
+  assert.equal(c1.json.room.active, true);
+  const ownerCookie = cookieFrom(c1);
+  assert.match(ownerCookie, /^vc_owner=/);
+
+  // /api/me shows owner room
+  const me = await request(base, 'GET', '/call/api/me', { headers: { cookie: ownerCookie } });
+  assert.equal(me.status, 200);
+  assert.equal(me.json.admin, false);
+  assert.equal(me.json.owner, true);
+  assert.equal(me.json.room.active, true);
+  assert.equal(me.json.room.roomId, c1.json.room.roomId);
+
+  // second create by same owner -> 409
+  const c2 = await request(base, 'POST', '/call/api/rooms', { body: { maxParticipants: 3 }, headers: { cookie: ownerCookie } });
+  assert.equal(c2.status, 409);
+  assert.equal(c2.json.error, 'owner_room_exists');
+
+  // admin login and list rooms
+  const login = await request(base, 'POST', '/call/api/host/login', { body: { password: BASE_ENV.HOST_PASSWORD } });
+  assert.equal(login.status, 200);
+  const hostCookie = (login.headers.get('set-cookie') || '').split(';')[0];
+  const list = await request(base, 'GET', '/call/api/host/rooms', { headers: { cookie: hostCookie } });
+  assert.equal(list.status, 200);
+  assert.equal(list.json.rooms.length, 1);
+  assert.equal(list.json.rooms[0].roomId, c1.json.room.roomId);
+
+  // admin can open /room for that room
+  const roomPage = await request(base, 'GET', `/call/room?roomId=${encodeURIComponent(c1.json.room.roomId)}`, { headers: { cookie: hostCookie } });
+  assert.equal(roomPage.status, 200);
+  assert.match(roomPage.text, /room/);
+
+  // owner can open /room for own room
+  const ownerRoomPage = await request(base, 'GET', `/call/room?roomId=${encodeURIComponent(c1.json.room.roomId)}`, { headers: { cookie: ownerCookie } });
+  assert.equal(ownerRoomPage.status, 200);
+
+  // owner cannot open another room (non-existent) and gets redirect
+  const other = await request(base, 'GET', '/call/room?roomId=room_nope', { headers: { cookie: ownerCookie } });
+  assert.equal(other.status, 302);
+});

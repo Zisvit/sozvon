@@ -1,3 +1,4 @@
+// @ts-check
 import crypto from 'node:crypto';
 
 function sha256(value) {
@@ -36,6 +37,42 @@ export function verifySession(token, secret, now = Date.now()) {
     return true;
   } catch {
     return false;
+  }
+}
+
+export function newOwnerId() {
+  return crypto.randomBytes(16).toString('base64url');
+}
+
+export function signOwner(secret, ownerId, { ttlMs = 30 * 24 * 60 * 60 * 1000, now = Date.now() } = {}) {
+  const payload = Buffer.from(JSON.stringify({
+    sub: 'owner',
+    oid: String(ownerId),
+    iat: Math.floor(now / 1000),
+    exp: Math.floor((now + ttlMs) / 1000),
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifyOwner(token, secret, now = Date.now()) {
+  if (typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return null;
+  const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (data.sub !== 'owner') return null;
+    if (typeof data.oid !== 'string' || !data.oid) return null;
+    if (typeof data.exp !== 'number' || data.exp * 1000 <= now) return null;
+    return { ownerId: data.oid, exp: data.exp };
+  } catch {
+    return null;
   }
 }
 

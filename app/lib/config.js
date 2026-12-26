@@ -1,3 +1,4 @@
+// @ts-check
 export function normalizeBasePath(value) {
   let base = String(value ?? '').trim();
   if (!base || base === '/') return '';

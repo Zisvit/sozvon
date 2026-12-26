@@ -3,10 +3,11 @@ import fsSync from 'node:fs';
 import { spawn, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { stripBasePath } from './config.js';
-import { verifyPassword, signSession, verifySession, parseCookies } from './auth.js';
+import { verifyPassword, signSession, verifySession, parseCookies, newOwnerId, signOwner, verifyOwner } from './auth.js';
 import { RoomError } from './rooms.js';
 
 const COOKIE_NAME = 'vc_host';
+const OWNER_COOKIE = 'vc_owner';
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
     "default-src 'self'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
@@ -83,7 +84,7 @@ function templatePath(pathname) {
   return pathname;
 }
 
-export function createHttpHandler({ config, rooms, limiter, staticDir, projectRoot = null, logger = null }) {
+export function createHttpHandler({ config, rooms, limiter, createLimiter = null, staticDir, projectRoot = null, logger = null }) {
   const base = config.basePath;
   const cookiePath = base || '/';
   const log = (msg) => {
@@ -103,6 +104,19 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, projectRo
     return !!getSession(req);
   }
 
+  function getOwner(req) {
+    const cookies = parseCookies(req.headers.cookie || '');
+    return verifyOwner(cookies[OWNER_COOKIE], config.sessionSecret);
+  }
+
+  function appendSetCookie(res, value) {
+    const prev = res.getHeader('Set-Cookie');
+    if (!prev) { res.setHeader('Set-Cookie', value); return; }
+    const arr = Array.isArray(prev) ? prev.slice() : [String(prev)];
+    arr.push(value);
+    res.setHeader('Set-Cookie', arr);
+  }
+
   function setHostCookie(req, res, token, maxAgeSec) {
     const attrs = [
       `${COOKIE_NAME}=${token}`,
@@ -112,7 +126,19 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, projectRo
       `Max-Age=${maxAgeSec}`,
     ];
     if (config.cookieSecure) attrs.push('Secure');
-    res.setHeader('Set-Cookie', attrs.join('; '));
+    appendSetCookie(res, attrs.join('; '));
+  }
+
+  function setOwnerCookie(req, res, token, maxAgeSec = 30 * 24 * 60 * 60) {
+    const attrs = [
+      `${OWNER_COOKIE}=${token}`,
+      'HttpOnly',
+      'SameSite=Lax',
+      `Path=${cookiePath}`,
+      `Max-Age=${maxAgeSec}`,
+    ];
+    if (config.cookieSecure) attrs.push('Secure');
+    appendSetCookie(res, attrs.join('; '));
   }
 
   function originAllowed(req) {
@@ -147,10 +173,24 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, projectRo
     res.end();
   }
 
+  let assetVer = null;
+  async function getAssetVer() {
+    if (assetVer) return assetVer;
+    try {
+      const targets = ['styles.css', 'shared.js', 'host.js', 'room.js', 'guest.js', 'call-engine.js'];
+      const stats = await Promise.all(targets.map(async (f) => {
+        try { return (await fs.stat(path.join(staticDir, f))).mtimeMs; } catch { return 0; }
+      }));
+      assetVer = Math.max(...stats).toString(36).replace('.', '');
+    } catch { assetVer = Date.now().toString(36); }
+    return assetVer;
+  }
+
   async function serveHtml(res, filename) {
     const file = path.join(staticDir, filename);
     let data = await fs.readFile(file, 'utf8');
-    data = data.replaceAll('{{BASE}}', base);
+    const ver = await getAssetVer();
+    data = data.replaceAll('{{BASE}}', base).replaceAll('{{VER}}', ver);
     const buf = Buffer.from(data, 'utf8');
     res.writeHead(200, {
       ...SECURITY_HEADERS,
@@ -283,16 +323,42 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, projectRo
       }
 
       if (pathname === '/room' && method === 'GET') {
-        if (!isHost(req)) {
-          redirect(res, `${base}/host`);
+        const roomId = parsed.searchParams.get('roomId');
+        if (isHost(req)) {
+          await serveHtml(res, 'room.html');
           return;
         }
-        await serveHtml(res, 'room.html');
+        const owner = getOwner(req);
+        if (owner) {
+          const ownRoom = rooms.getRoomByOwner(owner.ownerId);
+          if (ownRoom && (!roomId || roomId === ownRoom.id)) {
+            if (!roomId) {
+              redirect(res, `${base}/room?roomId=${encodeURIComponent(ownRoom.id)}`);
+              return;
+            }
+            await serveHtml(res, 'room.html');
+            return;
+          }
+        }
+        redirect(res, `${base}/host`);
         return;
       }
 
       if (/^\/j\/[A-Za-z0-9_-]{16,200}$/.test(pathname) && method === 'GET') {
         await serveHtml(res, 'guest.html');
+        return;
+      }
+
+      if (pathname === '/api/me') {
+        if (method !== 'GET') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
+        const admin = isHost(req);
+        const owner = getOwner(req);
+        const ownRoom = owner ? rooms.getRoomByOwner(owner.ownerId) : null;
+        sendJson(res, 200, {
+          admin,
+          owner: !!owner,
+          room: ownRoom ? rooms.roomSummary(ownRoom) : null,
+        });
         return;
       }
 
@@ -371,12 +437,21 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, projectRo
 
       if (pathname === '/api/host/room') {
         if (method === 'GET') {
-          if (!isHost(req)) {
-            sendJson(res, 401, { error: 'unauthorized' });
+          const admin = isHost(req);
+          const owner = getOwner(req);
+          const roomId = parsed.searchParams.get('roomId');
+          if (admin) {
+            sendJson(res, 200, { room: rooms.getRoomSummary(roomId) });
             return;
           }
-          const roomId = parsed.searchParams.get('roomId');
-          sendJson(res, 200, { room: rooms.getRoomSummary(roomId) });
+          if (owner) {
+            const own = rooms.getRoomByOwner(owner.ownerId);
+            if (own && (!roomId || roomId === own.id)) {
+              sendJson(res, 200, { room: rooms.roomSummary(own.id) });
+              return;
+            }
+          }
+          sendJson(res, 401, { error: 'unauthorized' });
           return;
         }
         if (method === 'DELETE') {
@@ -384,12 +459,17 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, projectRo
             sendJson(res, 403, { error: 'forbidden_origin' });
             return;
           }
-          if (!isHost(req)) {
-            sendJson(res, 401, { error: 'unauthorized' });
-            return;
-          }
+          const admin = isHost(req);
+          const owner = getOwner(req);
           const roomId = parsed.searchParams.get('roomId');
-          const room = roomId ? rooms.getRoomById(roomId) : rooms.activeRoom;
+          let room = roomId ? rooms.getRoomById(roomId) : (admin ? rooms.activeRoom : null);
+          if (!room && !admin && owner) room = rooms.getRoomByOwner(owner.ownerId);
+          if (!admin) {
+            if (!owner || !room || room.ownerId !== owner.ownerId) {
+              sendJson(res, 401, { error: 'unauthorized' });
+              return;
+            }
+          }
           if (room) rooms.closeRoom(room, 'ended');
           sendJson(res, 200, { ok: true });
           return;
@@ -407,10 +487,6 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, projectRo
           sendJson(res, 403, { error: 'forbidden_origin' });
           return;
         }
-        if (!isHost(req)) {
-          sendJson(res, 401, { error: 'unauthorized' });
-          return;
-        }
         let body;
         try {
           body = await readJsonBody(req);
@@ -418,18 +494,45 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, projectRo
           sendJson(res, err.status || 400, { error: 'bad_request' });
           return;
         }
+        const admin = isHost(req);
+        let owner = getOwner(req);
+        if (!admin) {
+          const key = `create:${req.socket.remoteAddress || 'local'}`;
+          const gate = (createLimiter || limiter).consume(key);
+          if (!gate.allowed) {
+            sendJson(res, 429, { error: 'rate_limited' }, { 'Retry-After': String(gate.retryAfterSec) });
+            return;
+          }
+          if (!owner) {
+            const ownerId = newOwnerId();
+            const token = signOwner(config.sessionSecret, ownerId);
+            setOwnerCookie(req, res, token);
+            owner = { ownerId };
+          } else {
+            const existing = rooms.getRoomByOwner(owner.ownerId);
+            if (existing) {
+              sendJson(res, 409, { error: 'owner_room_exists', room: rooms.roomSummary(existing) });
+              return;
+            }
+          }
+        }
         try {
           const requestedMax = Object.prototype.hasOwnProperty.call(body, 'maxParticipants') ? body.maxParticipants : undefined;
-          const room = rooms.createRoom(requestedMax);
-          sendJson(res, 201, { room: rooms.roomSummary(room) });
+          const room = rooms.createRoom(requestedMax, { ownerId: admin ? null : owner.ownerId });
+          sendJson(res, 201, { room: rooms.roomSummary(room), owned: !admin });
           return;
         } catch (err) {
           if (err instanceof RoomError && err.code === 'BAD_LIMIT') {
             sendJson(res, 400, { error: 'bad_limit', message: err.message });
             return;
           }
-          if (err instanceof RoomError && (err.code === 'ROOM_EXISTS' || err.code === 'ROOM_LIMIT')) {
-            sendJson(res, 409, { error: err.code.toLowerCase() });
+          if (err instanceof RoomError && (err.code === 'ROOM_EXISTS' || err.code === 'ROOM_LIMIT' || err.code === 'OWNER_ROOM_EXISTS')) {
+            const payload = { error: err.code.toLowerCase() };
+            if (err.code === 'OWNER_ROOM_EXISTS' && owner) {
+              const existing = rooms.getRoomByOwner(owner.ownerId);
+              if (existing) payload.room = rooms.roomSummary(existing);
+            }
+            sendJson(res, 409, payload);
             return;
           }
           throw err;

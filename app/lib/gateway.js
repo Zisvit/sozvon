@@ -117,9 +117,10 @@ export class Gateway {
     this.maxMessageBytes = 96 * 1024;
   }
 
-  attach(ws, { hostAuthenticated = false, ip = 'unknown' } = {}) {
+  attach(ws, { hostAuthenticated = false, ownerId = null, ip = 'unknown' } = {}) {
     const client = {
       hostAuthenticated,
+      ownerId: typeof ownerId === 'string' && ownerId ? ownerId : null,
       ip: String(ip || 'unknown'),
       send: (msg) => {
         if (ws.readyState !== 1) return;

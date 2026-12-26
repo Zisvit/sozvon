@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { loadConfig, stripBasePath } from './lib/config.js';
-import { LoginRateLimiter, verifySession, parseCookies } from './lib/auth.js';
+import { LoginRateLimiter, verifySession, verifyOwner, parseCookies } from './lib/auth.js';
 import { RoomManager } from './lib/rooms.js';
 import { Gateway } from './lib/gateway.js';
 import { createHttpHandler } from './lib/http-app.js';
@@ -26,7 +26,8 @@ try {
 
 const rooms = new RoomManager({ config, logger });
 const limiter = new LoginRateLimiter();
-const handler = createHttpHandler({ config, rooms, limiter, staticDir, projectRoot: path.resolve(__dirname, '..'), logger });
+const createLimiter = new LoginRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, globalMax: 60 });
+const handler = createHttpHandler({ config, rooms, limiter, createLimiter, staticDir, projectRoot: path.resolve(__dirname, '..'), logger });
 const server = http.createServer((req, res) => {
   handler(req, res).catch((err) => {
     logger.error(`unhandled http error: ${err.message}`);
@@ -94,10 +95,11 @@ server.on('upgrade', (req, socket, head) => {
   }
   const cookies = parseCookies(req.headers.cookie || '');
   const hostAuthenticated = verifySession(cookies.vc_host, config.sessionSecret);
+  const owner = verifyOwner(cookies.vc_owner, config.sessionSecret);
   wss.handleUpgrade(req, socket, head, (ws) => {
     wsIpInc(ip);
     ws.once('close', () => wsIpDec(ip));
-    gateway.attach(ws, { hostAuthenticated, ip });
+    gateway.attach(ws, { hostAuthenticated, ownerId: owner?.ownerId || null, ip });
   });
 });
 

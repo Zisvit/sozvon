@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowJs": true,
+    "checkJs": false,
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["app/lib/**/*.js", "app/server.js", "app/public/**/*.js"],
+  "exclude": ["node_modules", "app/public/qrcode.js"]
+}

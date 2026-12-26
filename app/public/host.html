@@ -8,7 +8,7 @@
   <title>Курилка — панель Zisvit</title>
   <link rel="icon" href="{{BASE}}/icons/logo.svg" type="image/svg+xml">
   <link rel="manifest" href="{{BASE}}/manifest.webmanifest">
-  <link rel="stylesheet" href="{{BASE}}/styles.css">
+  <link rel="stylesheet" href="{{BASE}}/styles.css?v={{VER}}">
 </head>
 <body class="page page--host">
   <a class="skip-link" href="#main">Перейти к содержимому</a>
@@ -30,15 +30,42 @@
   </header>
 
   <main id="main" class="host-main">
+    <section class="card room-card" aria-labelledby="publicRoomTitle" id="publicRoomCard">
+      <div class="room-active__head">
+        <div>
+          <p class="eyebrow">Для всех</p>
+          <h1 id="publicRoomTitle">Ваша курилка</h1>
+          <p class="muted">Каждый посетитель может создать одну активную комнату и пригласить друзей по ссылке.</p>
+        </div>
+        <div class="room-actions room-actions--compact">
+          <label class="limit-picker">
+            <span class="limit-picker__label">Лимит</span>
+            <select id="publicRoomLimitSelect" class="limit-picker__select" aria-label="Лимит участников в вашей комнате">
+              <option value="2">2 чел.</option>
+              <option value="3">3 чел.</option>
+              <option value="4" selected>4 чел.</option>
+              <option value="5">5 чел.</option>
+              <option value="6">6 чел.</option>
+            </select>
+          </label>
+          <button id="publicCreateRoomBtn" class="btn btn--primary" type="button">Создать комнату</button>
+        </div>
+      </div>
+      <div id="publicRoomEmpty" class="room-empty room-empty--compact">
+        <p class="muted">У вас пока нет активной комнаты.</p>
+      </div>
+      <div id="publicRoomInfo" class="rooms-list" hidden></div>
+    </section>
+
     <section id="loginView" class="card card--auth" aria-labelledby="loginTitle">
       <div class="auth-mark" aria-hidden="true">
         <svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
           <path d="M4 14v4"/><path d="M10 9v14"/><path d="M16 4v24"/><path d="M22 10v12"/><path d="M28 14v4"/>
         </svg>
       </div>
-      <p class="eyebrow">Закрытый доступ</p>
-      <h1 id="loginTitle">Панель Zisvit</h1>
-      <p class="muted">Введите пароль Zisvit, чтобы создать комнату и управлять подключением гостей.</p>
+      <p class="eyebrow">Админ</p>
+      <h2 id="loginTitle">Панель Zisvit</h2>
+      <p class="muted">Введите пароль Zisvit, чтобы видеть все комнаты и заходить в любую без ограничений.</p>
       <form id="loginForm" class="form" novalidate>
         <label class="field">
           <span class="field__label">Пароль Zisvit</span>
@@ -48,7 +75,7 @@
           </span>
         </label>
         <p id="loginError" class="form-error" role="alert" hidden></p>
-        <button id="loginSubmit" class="btn btn--primary btn--block btn--lg" type="submit">Войти</button>
+        <button id="loginSubmit" class="btn btn--primary btn--block btn--lg" type="submit">Войти как админ</button>
       </form>
       <p class="hint"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Пароль передаётся только по защищённому соединению и не сохраняется в браузере.</p>
     </section>
@@ -99,6 +126,6 @@
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="{{BASE}}/host.js"></script>
+  <script type="module" src="{{BASE}}/host.js?v={{VER}}"></script>
 </body>
 </html>
