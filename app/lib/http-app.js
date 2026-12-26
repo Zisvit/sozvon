@@ -5,6 +5,7 @@ import path from 'node:path';
 import { stripBasePath } from './config.js';
 import { verifyPassword, signSession, verifySession, parseCookies, newOwnerId, signOwner, verifyOwner } from './auth.js';
 import { RoomError } from './rooms.js';
+import { readVersion } from './version.js';
 
 const COOKIE_NAME = 'vc_host';
 const OWNER_COOKIE = 'vc_owner';
@@ -224,15 +225,13 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
     }
   }
 
+  function getVersionInfo() {
+    if (!projectRoot) return { version: '0.0.0', commit: null };
+    return readVersion(projectRoot);
+  }
+
   function getSourceCommit() {
-    if (!projectRoot) return null;
-    try {
-      return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: projectRoot, encoding: 'utf8' }).trim();
-    } catch { /* prod may ship without .git */ }
-    try {
-      const v = fsSync.readFileSync(path.join(projectRoot, 'VERSION'), 'utf8').trim();
-      return v || null;
-    } catch { return null; }
+    return getVersionInfo().commit || getVersionInfo().version || null;
   }
 
   function serveSourceArchive(req, res) {
@@ -292,7 +291,15 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
           sendJson(res, 405, { error: 'method_not_allowed' });
           return;
         }
-        sendJson(res, 200, { ok: true, service: 'voice-call' });
+        const v = getVersionInfo();
+        sendJson(res, 200, { ok: true, service: 'voice-call', version: v.version, commit: v.commit });
+        return;
+      }
+
+      if (pathname === '/api/version') {
+        if (method !== 'GET') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
+        const v = getVersionInfo();
+        sendJson(res, 200, { name: 'sozvon', ...v });
         return;
       }
 
@@ -302,7 +309,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
       }
 
       if (pathname === '/api/source-info' && method === 'GET') {
-        sendJson(res, 200, { repository: 'sozvon', branch: 'main', commit: getSourceCommit(), url: config.sourceRepoUrl || null });
+        const v = getVersionInfo(); sendJson(res, 200, { repository: 'sozvon', branch: 'main', version: v.version, commit: v.commit, url: config.sourceRepoUrl || null });
         return;
       }
 

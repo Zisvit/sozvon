@@ -184,7 +184,17 @@ if (els.loginForm) {
     if (els.loginSubmit) { els.loginSubmit.disabled = true; els.loginSubmit.setAttribute('aria-busy', 'true'); }
     try {
       const { res, data } = await api('/api/host/login', { method: 'POST', body: { password } });
-      if (res.ok) { if (els.passwordInput) els.passwordInput.value = ''; await loadMe(); return; }
+      if (res.ok) { if (els.passwordInput) els.passwordInput.value = ''; await async function loadVersion() {
+  try {
+    const { res, data } = await api('/api/version');
+    if (res.ok && data?.version) {
+      const el = document.getElementById('appVersion');
+      if (el) el.textContent = `v${data.version}${data.commit ? ` (${data.commit})` : ''}`;
+    }
+  } catch {}
+}
+loadVersion();
+loadMe(); return; }
       if (res.status === 429 || data?.error === 'rate_limited') setLoginError('Слишком много попыток входа. Подождите минуту и попробуйте снова.');
       else if (res.status === 401 || data?.error === 'invalid_password') setLoginError('Неверный пароль. Проверьте раскладку и попробуйте снова.');
       else if (res.status === 403) setLoginError('Запрос отклонён. Обновите страницу и попробуйте снова.');
@@ -283,4 +293,14 @@ async function handleRoomActionClick(e) {
 if (els.roomsList) els.roomsList.addEventListener('click', handleRoomActionClick);
 if (els.publicRoomInfo) els.publicRoomInfo.addEventListener('click', handleRoomActionClick);
 
+async function loadVersion() {
+  try {
+    const { res, data } = await api('/api/version');
+    if (res.ok && data?.version) {
+      const el = document.getElementById('appVersion');
+      if (el) el.textContent = `v${data.version}${data.commit ? ` (${data.commit})` : ''}`;
+    }
+  } catch {}
+}
+loadVersion();
 loadMe();

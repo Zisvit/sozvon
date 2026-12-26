@@ -59,7 +59,9 @@ test('GET /call/healthz and security headers', async (t) => {
   const base = await listen(server);
   const res = await request(base, 'GET', '/call/healthz');
   assert.equal(res.status, 200);
-  assert.deepEqual(res.json, { ok: true, service: 'voice-call' });
+  assert.equal(res.json.ok, true);
+  assert.equal(res.json.service, 'voice-call');
+  assert.equal(typeof res.json.version, 'string');
   assert.match(res.headers.get('content-security-policy'), /default-src 'self'/);
   assert.match(res.headers.get('content-security-policy'), /img-src 'self' data: blob:/);
   assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
