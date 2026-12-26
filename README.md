@@ -174,3 +174,12 @@ curl -v https://serv.tailff5581.ts.net:8443/call/healthz
 - После изменения `.env` перезапустите стек: `docker compose up -d --force-recreate`.
 
 - Улучшения UX: история чата при переподключении (последние 50 сообщений в памяти комнаты), индикатор «печатает…», звук нового сообщения в фоновой вкладке, перетаскивание файлов и вставка из буфера, скорость/ETA передачи, авто-снижение качества экрана при плохой связи, QR-код приглашения (локально подключён `qrcode-generator`, MIT).
+
+## Деплой
+
+```bash
+rsync -az --exclude node_modules --exclude .env --exclude .git ./ serv:~/Projects/sozvon/
+ssh serv 'cd ~/Projects/sozvon && docker compose up -d --build'
+```
+
+История изменений ведётся в git (`main`), секреты из `.env` в репозиторий не попадают.
