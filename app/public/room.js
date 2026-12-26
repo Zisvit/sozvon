@@ -855,8 +855,22 @@ screenShareBtn?.addEventListener('click', async () => {
 });
 
 const settingsDialog = $('#settingsDialog');
+let sourceInfoLoaded = false;
+async function loadSourceInfo() {
+  if (sourceInfoLoaded) return;
+  sourceInfoLoaded = true;
+  try {
+    const { res, data } = await api('/api/source-info');
+    if (!res.ok || !data) return;
+    const commit = $('#sourceCommit');
+    if (commit) commit.textContent = `sozvon · ${data.branch || 'main'}${data.commit ? ' · ' + data.commit : ''}`;
+    const link = $('#sourceRepoLink');
+    if (link && data.url) { link.href = data.url; link.hidden = false; }
+  } catch { /* ignore */ }
+}
 $('#settingsBtn')?.addEventListener('click', () => {
   if (!settingsDialog) return;
+  loadSourceInfo();
   if (typeof settingsDialog.showModal === 'function') settingsDialog.showModal();
   else settingsDialog.setAttribute('open', '');
 });

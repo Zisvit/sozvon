@@ -26,7 +26,7 @@ try {
 
 const rooms = new RoomManager({ config, logger });
 const limiter = new LoginRateLimiter();
-const handler = createHttpHandler({ config, rooms, limiter, staticDir, logger });
+const handler = createHttpHandler({ config, rooms, limiter, staticDir, projectRoot: path.resolve(__dirname, '..'), logger });
 const server = http.createServer((req, res) => {
   handler(req, res).catch((err) => {
     logger.error(`unhandled http error: ${err.message}`);

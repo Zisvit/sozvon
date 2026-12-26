@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { stripBasePath } from './config.js';
 import { verifyPassword, signSession, verifySession, parseCookies } from './auth.js';
@@ -81,7 +83,7 @@ function templatePath(pathname) {
   return pathname;
 }
 
-export function createHttpHandler({ config, rooms, limiter, staticDir, logger = null }) {
+export function createHttpHandler({ config, rooms, limiter, staticDir, projectRoot = null, logger = null }) {
   const base = config.basePath;
   const cookiePath = base || '/';
   const log = (msg) => {
@@ -182,6 +184,53 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, logger = 
     }
   }
 
+  function getSourceCommit() {
+    if (!projectRoot) return null;
+    try {
+      return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: projectRoot, encoding: 'utf8' }).trim();
+    } catch { /* prod may ship without .git */ }
+    try {
+      const v = fsSync.readFileSync(path.join(projectRoot, 'VERSION'), 'utf8').trim();
+      return v || null;
+    } catch { return null; }
+  }
+
+  function serveSourceArchive(req, res) {
+    if (!projectRoot) { sendJson(res, 404, { error: 'not_found' }); return; }
+    const args = [
+      '-czf', '-',
+      '--exclude=./.env', '--exclude=./.env.*', '--exclude=./node_modules',
+      '--exclude=./.git', '--exclude=*.log', '--exclude=*.pem', '--exclude=*.key',
+      '-C', projectRoot, '.',
+    ];
+    const child = spawn('tar', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let bytes = 0;
+    let failed = false;
+    res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'application/gzip',
+      'Content-Disposition': 'attachment; filename="sozvon-source.tar.gz"',
+      'Cache-Control': 'no-store',
+    });
+    child.stdout.on('data', (chunk) => {
+      bytes += chunk.length;
+      if (bytes > 8 * 1024 * 1024) {
+        failed = true;
+        child.kill();
+        res.destroy();
+        return;
+      }
+      if (!res.destroyed) res.write(chunk);
+    });
+    child.stderr.on('data', () => { /* ignore */ });
+    child.on('error', () => { failed = true; if (!res.headersSent) sendJson(res, 500, { error: 'internal' }); else res.destroy(); });
+    child.on('close', (code) => {
+      if (!failed && code !== 0 && !res.destroyed) res.destroy();
+      else if (!failed && !res.destroyed) res.end();
+    });
+    req.on('close', () => { if (!res.writableEnded) child.kill(); });
+  }
+
   async function handle(req, res) {
     const method = req.method || 'GET';
     let parsed;
@@ -209,6 +258,17 @@ export function createHttpHandler({ config, rooms, limiter, staticDir, logger = 
 
       if (pathname === '/' && method === 'GET') {
         redirect(res, `${base}/host`);
+        return;
+      }
+
+      if (pathname === '/api/source-info' && method === 'GET') {
+        sendJson(res, 200, { repository: 'sozvon', branch: 'main', commit: getSourceCommit(), url: config.sourceRepoUrl || null });
+        return;
+      }
+
+      if (pathname === '/api/source.tar.gz' && method === 'GET') {
+        if (!isHost(req)) { sendJson(res, 401, { error: 'unauthorized' }); return; }
+        serveSourceArchive(req, res);
         return;
       }
 
