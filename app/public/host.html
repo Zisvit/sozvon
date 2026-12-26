@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru" data-base="{{BASE}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="color-scheme" content="dark">
+  <title>Курилка — панель Zisvit</title>
+  <link rel="icon" href="{{BASE}}/icons/logo.svg" type="image/svg+xml">
+  <link rel="manifest" href="{{BASE}}/manifest.webmanifest">
+  <link rel="stylesheet" href="{{BASE}}/styles.css">
+</head>
+<body class="page page--host">
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+  <div id="netBanner" class="banner banner--warn" role="status" hidden>Нет соединения с интернетом. Проверьте сеть.</div>
+  <div id="liveRegion" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="{{BASE}}/host" aria-label="Курилка — панель Zisvit">
+      <span class="brand__mark" aria-hidden="true">
+        <img src="{{BASE}}/cigarette.png" alt="" width="28" height="28" class="brand__mark-img" loading="lazy" decoding="async">
+      </span>
+      <span class="brand__name">Курилка</span>
+      <span class="brand__tag">панель Zisvit</span>
+    </a>
+    <div class="topbar__actions" id="topbarAuthed" hidden>
+      <span class="badge badge--ok"><span class="dot" aria-hidden="true"></span>Zisvit</span>
+      <button class="btn btn--ghost btn--sm" id="logoutBtn" type="button">Выйти</button>
+    </div>
+  </header>
+
+  <main id="main" class="host-main">
+    <section id="loginView" class="card card--auth" aria-labelledby="loginTitle">
+      <div class="auth-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M4 14v4"/><path d="M10 9v14"/><path d="M16 4v24"/><path d="M22 10v12"/><path d="M28 14v4"/>
+        </svg>
+      </div>
+      <p class="eyebrow">Закрытый доступ</p>
+      <h1 id="loginTitle">Панель Zisvit</h1>
+      <p class="muted">Введите пароль Zisvit, чтобы создать комнату и управлять подключением гостей.</p>
+      <form id="loginForm" class="form" novalidate>
+        <label class="field">
+          <span class="field__label">Пароль Zisvit</span>
+          <span class="field__control">
+            <input id="passwordInput" name="password" type="password" autocomplete="current-password" required minlength="12" placeholder="••••••••••••" spellcheck="false" autocapitalize="off">
+            <button class="btn btn--icon btn--ghost field__toggle" id="togglePassword" type="button" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+          </span>
+        </label>
+        <p id="loginError" class="form-error" role="alert" hidden></p>
+        <button id="loginSubmit" class="btn btn--primary btn--block btn--lg" type="submit">Войти</button>
+      </form>
+      <p class="hint"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Пароль передаётся только по защищённому соединению и не сохраняется в браузере.</p>
+    </section>
+
+    <section id="dashboardView" class="dashboard" aria-labelledby="dashTitle" hidden>
+      <div class="dash-head">
+        <div>
+          <p class="eyebrow">Панель Zisvit</p>
+          <h1 id="dashTitle">Голосовая комната</h1>
+          <p class="muted">Создайте комнату и отправьте гостям персональную ссылку. Каждый гость попадёт в звонок только после вашего подтверждения.</p>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <section class="card room-card" aria-labelledby="roomCardTitle">
+          <div class="room-active__head">
+            <div>
+              <p class="eyebrow">Комнаты</p>
+              <h2 id="roomCardTitle">Управление курилками</h2>
+            </div>
+            <div class="room-actions room-actions--compact">
+              <label class="limit-picker">
+                <span class="limit-picker__label">Лимит</span>
+                <select id="roomLimitSelect" class="limit-picker__select" aria-label="Лимит участников в новой комнате">
+                  <option value="2">2 чел.</option>
+                  <option value="3">3 чел.</option>
+                  <option value="4" selected>4 чел.</option>
+                  <option value="5">5 чел.</option>
+                  <option value="6">6 чел.</option>
+                </select>
+              </label>
+              <button id="createRoomBtn" class="btn btn--primary" type="button">
+                <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                Новая комната
+              </button>
+              <button id="refreshBtn" class="btn btn--ghost" type="button">Обновить</button>
+            </div>
+          </div>
+          <p class="hint">Создавай несколько комнат и переключайся между ними. Ссылка на гостевой вход стабильная (с E2E-ключом в #фрагменте) — отправляй её друзьям.</p>
+          <div id="roomsEmpty" class="room-empty room-empty--compact">
+            <p class="muted">Пока нет активных комнат.</p>
+          </div>
+          <div id="roomsList" class="rooms-list" aria-label="Список комнат"></div>
+          <p class="capacity-note capacity-note--inline"><span>Лимит участников задаётся при создании комнаты: 2–6.</span></p>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="{{BASE}}/host.js"></script>
+</body>
+</html>

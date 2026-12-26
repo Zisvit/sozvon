@@ -1,0 +1,756 @@
+import crypto from 'node:crypto';
+import { buildIceServers } from './turn.js';
+
+export class RoomError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const MAX_PENDING = 8;
+
+const randomId = (prefix) => `${prefix}_${crypto.randomBytes(8).toString('hex')}`;
+const hashHex = (value) => crypto.createHash('sha256').update(String(value), 'utf8').digest('hex');
+
+export function normalizeGuestName(raw) {
+  if (typeof raw !== 'string') return { ok: false };
+  const value = raw.trim().replace(/\s+/g, ' ');
+  if (!value) return { ok: false };
+  if (/[\u0000-\u001f\u007f]/.test(value)) return { ok: false };
+  if ([...value].length > 32) return { ok: false };
+  return { ok: true, value };
+}
+
+export class RoomManager {
+  constructor({ config, logger = null }) {
+    this.config = config;
+    this.logger = logger;
+    this.rooms = new Map();
+    this.meta = new WeakMap();
+    this.joinAttempts = new Map(); // ip -> timestamps
+  }
+
+  _pruneJoinAttempts(ip, now = Date.now()) {
+    const windowMs = 5 * 60 * 1000;
+    const list = (this.joinAttempts.get(ip) || []).filter((t) => now - t < windowMs);
+    if (list.length) this.joinAttempts.set(ip, list); else this.joinAttempts.delete(ip);
+    return list;
+  }
+
+  consumeJoinAttempt(ip, now = Date.now()) {
+    const key = String(ip || 'unknown');
+    const list = this._pruneJoinAttempts(key, now);
+    const burstWindowMs = 10 * 1000;
+    const burst = list.filter((t) => now - t < burstWindowMs).length;
+    if (burst >= 3 || list.length >= 30) {
+      return { allowed: false };
+    }
+    list.push(now);
+    this.joinAttempts.set(key, list);
+    return { allowed: true };
+  }
+
+  get activeRoom() {
+    for (const r of this.rooms.values()) return r;
+    return null;
+  }
+  set activeRoom(v) {
+    if (v === null) { this.rooms.clear(); return; }
+    if (v && v.id) this.rooms.set(v.id, v);
+  }
+
+  log(message) {
+    if (this.logger && typeof this.logger.info === 'function') this.logger.info(message);
+  }
+
+  createRoom(maxParticipants) {
+    if (this.rooms.size >= 5) {
+      throw new RoomError('ROOM_LIMIT', 'Слишком много активных комнат (макс. 5)');
+    }
+    let max = this.config.maxParticipants;
+    if (maxParticipants !== undefined && maxParticipants !== null && maxParticipants !== '') {
+      const n = Number(maxParticipants);
+      if (!Number.isInteger(n) || n < 2 || n > 6) {
+        throw new RoomError('BAD_LIMIT', 'Лимит участников должен быть целым числом от 2 до 6');
+      }
+      max = n;
+    }
+    const token = crypto.randomBytes(32).toString('base64url');
+    const room = {
+      id: randomId('room'),
+      token,
+      tokenHash: crypto.createHash('sha256').update(token, 'utf8').digest(),
+      createdAt: Date.now(),
+      maxParticipants: max,
+      chatHistory: [],
+      host: {
+        client: null,
+        online: false,
+        state: { muted: false, speaking: false, screen: false },
+        graceTimer: null,
+      },
+      participants: new Map(),
+      pending: new Map(),
+      resumeEntries: new Map(),
+    };
+    this.rooms.set(room.id, room);
+    this.log(`room created ${room.id} max=${max}`);
+    return room;
+  }
+
+  getRoomSummary(roomId = null) {
+    const room = roomId ? this.rooms.get(roomId) : this.activeRoom;
+    if (!room) {
+      return { active: false, maxParticipants: this.config.maxParticipants };
+    }
+    return this.roomSummary(room);
+  }
+
+  roomSummary(room) {
+    return {
+      active: true,
+      roomId: room.id,
+      url: `${this.config.publicUrl}${this.config.basePath}/j/${room.token}`,
+      path: `${this.config.basePath}/j/${room.token}`,
+      createdAt: room.createdAt,
+      approvedGuests: room.participants.size,
+      totalParticipants: 1 + room.participants.size,
+      pending: room.pending.size,
+      maxParticipants: room.maxParticipants,
+      hostOnline: room.host.online,
+    };
+  }
+
+  listRooms() {
+    return [...this.rooms.values()].map((r) => this.roomSummary(r));
+  }
+
+  getRoomById(roomId) {
+    if (typeof roomId !== 'string' || !roomId) return null;
+    return this.rooms.get(roomId) || null;
+  }
+
+  getRoomByToken(token) {
+    if (typeof token !== 'string' || !token) return null;
+    for (const room of this.rooms.values()) {
+      if (this.tokenValid(room, token)) return room;
+    }
+    return null;
+  }
+
+  roomForClient(client) {
+    const m = this.meta.get(client);
+    if (!m || typeof m.roomId !== 'string') return null;
+    return this.rooms.get(m.roomId) || null;
+  }
+
+  hostPeer(room) {
+    return {
+      id: 'host',
+      name: 'Хост',
+      isHost: true,
+      muted: room.host.state.muted,
+      speaking: room.host.state.speaking,
+      screen: !!room.host.state.screen,
+    };
+  }
+
+  guestPublic(participant) {
+    return {
+      id: participant.id,
+      name: participant.name,
+      isHost: false,
+      muted: participant.state.muted,
+      speaking: participant.state.speaking,
+      screen: !!participant.state.screen,
+    };
+  }
+
+  participantsFor(room, excludeId) {
+    const list = [];
+    if (excludeId !== 'host') list.push(this.hostPeer(room));
+    for (const p of room.participants.values()) {
+      if (p.id !== excludeId) list.push(this.guestPublic(p));
+    }
+    return list;
+  }
+
+  hostRoomState(room) {
+    return {
+      type: 'room.state',
+      roomId: room.id,
+      participants: [this.hostPeer(room), ...[...room.participants.values()].map((p) => this.guestPublic(p))],
+      pending: [...room.pending.values()].map((r) => ({ requestId: r.requestId, guestId: r.guestId, name: r.name })),
+      maxParticipants: room.maxParticipants,
+      iceServers: buildIceServers(this.config, 'host'),
+    };
+  }
+
+  sendHostState(room) {
+    if (room.host.online && room.host.client) {
+      room.host.client.send(this.hostRoomState(room));
+    }
+  }
+
+  hostOnline(room) {
+    return room.host.online && room.host.client;
+  }
+
+  broadcastGuests(room, msg) {
+    for (const p of room.participants.values()) {
+      if (p.client) p.client.send(msg);
+    }
+  }
+
+  broadcastOthers(room, excludeId, msg) {
+    if (room.host.online && room.host.client && excludeId !== 'host') {
+      room.host.client.send(msg);
+    }
+    for (const p of room.participants.values()) {
+      if (p.id === excludeId) continue;
+      if (p.client) p.client.send(msg);
+    }
+  }
+
+  assertHost(client) {
+    const m = this.meta.get(client);
+    const room = m?.roomId ? this.rooms.get(m.roomId) : null;
+    if (!room || !m || m.role !== 'host' || room.host.client !== client) {
+      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    }
+    return room;
+  }
+
+  hostAttach(client, roomId = null) {
+    if (!client.hostAuthenticated) {
+      throw new RoomError('UNAUTHORIZED', 'Требуется вход хоста');
+    }
+    const room = (typeof roomId === 'string' && roomId) ? this.rooms.get(roomId) : this.activeRoom;
+    if (!room) {
+      client.send({ type: 'error', code: 'NO_ROOM', message: 'Нет активной комнаты' });
+      return;
+    }
+    const prev = room.host.client;
+    let replaced = false;
+    if (prev && prev !== client) {
+      this.meta.set(prev, { role: 'host_replaced', roomId: room.id });
+      try {
+        prev.close(4004, 'replaced');
+      } catch {
+        // ignore
+      }
+      replaced = true;
+    }
+    const wasOffline = !room.host.online;
+    clearTimeout(room.host.graceTimer);
+    room.host.graceTimer = null;
+    room.host.client = client;
+    room.host.online = true;
+    this.meta.set(client, { role: 'host', roomId: room.id });
+    client.send(this.hostRoomState(room));
+    client.send({ type: 'chat.history', items: room.chatHistory.slice(-50) });
+    if (wasOffline || replaced) {
+      this.broadcastGuests(room, { type: 'host.online' });
+      const hostPeer = this.hostPeer(room);
+      for (const p of room.participants.values()) {
+        if (p.client) p.client.send({ type: 'peer.joined', peer: hostPeer });
+      }
+    }
+  }
+
+  tokenValid(room, token) {
+    if (typeof token !== 'string' || !token) return false;
+    const a = crypto.createHash('sha256').update(token, 'utf8').digest();
+    const b = room.tokenHash;
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  decline(client, reason) {
+    client.send({ type: 'join.declined', reason });
+    client.close(4003, 'declined');
+  }
+
+  guestJoin(client, msg) {
+    const name = normalizeGuestName(msg?.name);
+    if (!name.ok) {
+      client.send({ type: 'error', code: 'INVALID_NAME', message: 'Имя должно быть от 1 до 32 символов' });
+      return;
+    }
+    const joinGate = this.consumeJoinAttempt(client.ip);
+    if (!joinGate.allowed) {
+      client.send({ type: 'error', code: 'RATE_LIMITED', message: 'Слишком много попыток входа. Попробуйте позже.' });
+      return;
+    }
+    const existing = this.meta.get(client);
+    if (existing && existing.role === 'guest') {
+      client.send({ type: 'error', code: 'ALREADY_JOINED', message: 'Вы уже в комнате' });
+      return;
+    }
+    if (existing && existing.role === 'pending') {
+      client.send({ type: 'error', code: 'ALREADY_PENDING', message: 'Заявка уже отправлена' });
+      return;
+    }
+    const token = typeof msg?.token === 'string' ? msg.token : '';
+    // Require a valid room token (no legacy/public join without token).
+    const room = token ? this.getRoomByToken(token) : null;
+    if (!room) {
+      this.decline(client, 'invalid_link');
+      return;
+    }
+    if (room.participants.size >= room.maxParticipants - 1) {
+      this.decline(client, 'full');
+      return;
+    }
+    if (room.pending.size >= MAX_PENDING) {
+      this.decline(client, 'busy');
+      return;
+    }
+    const requestId = randomId('r_');
+    const guestId = randomId('p_');
+    const req = {
+      requestId,
+      guestId,
+      name: name.value,
+      client,
+      createdAt: Date.now(),
+      timer: null,
+    };
+    req.timer = setTimeout(() => this.handlePendingTimeout(room, requestId), this.config.pendingTimeoutMs);
+    req.timer.unref?.();
+    room.pending.set(requestId, req);
+    this.meta.set(client, { role: 'pending', roomId: room.id, requestId });
+    client.send({ type: 'join.pending', requestId });
+    if (this.hostOnline(room)) {
+      room.host.client.send({ type: 'join.request', requestId, guestId, name: req.name });
+      this.sendHostState(room);
+    }
+  }
+
+  handlePendingTimeout(room, requestId) {
+    if (!this.rooms.has(room.id)) return;
+    const req = room.pending.get(requestId);
+    if (!req) return;
+    clearTimeout(req.timer);
+    room.pending.delete(requestId);
+    this.meta.set(req.client, { role: 'idle' });
+    try {
+      req.client.send({ type: 'join.declined', reason: 'timeout' });
+      req.client.close(4003, 'timeout');
+    } catch {
+      // ignore
+    }
+    this.sendHostState(room);
+  }
+
+  removePending(room, requestId) {
+    const req = room.pending.get(requestId);
+    if (!req) return;
+    clearTimeout(req.timer);
+    room.pending.delete(requestId);
+    const m = this.meta.get(req.client);
+    if (m && m.role === 'pending' && m.requestId === requestId) this.meta.delete(req.client);
+    this.sendHostState(room);
+  }
+
+  guestCancel(client) {
+    const m = this.meta.get(client);
+    const room = this.roomForClient(client);
+    if (!m || !room) return;
+    if (m.role !== 'pending') return;
+    this.removePending(room, m.requestId);
+  }
+
+  hostDecide(client, msg) {
+    const room = this.assertHost(client);
+    const req = room.pending.get(msg.requestId);
+    if (!req) {
+      client.send({ type: 'error', code: 'REQUEST_NOT_FOUND', message: 'Заявка не найдена' });
+      return;
+    }
+    clearTimeout(req.timer);
+    room.pending.delete(req.requestId);
+    if (!msg.accept) {
+      this.meta.set(req.client, { role: 'idle' });
+      try {
+        req.client.send({ type: 'join.declined', reason: 'declined_by_host' });
+        req.client.close(4003, 'declined');
+      } catch {
+        // ignore
+      }
+      this.sendHostState(room);
+      return;
+    }
+    if (room.participants.size >= room.maxParticipants - 1) {
+      this.meta.set(req.client, { role: 'idle' });
+      try {
+        req.client.send({ type: 'join.declined', reason: 'full' });
+        req.client.close(4003, 'full');
+      } catch {
+        // ignore
+      }
+      this.sendHostState(room);
+      return;
+    }
+    this.acceptGuest(room, req);
+  }
+
+  acceptGuest(room, req) {
+    const resumeToken = crypto.randomBytes(24).toString('base64url');
+    const participant = {
+      id: req.guestId,
+      name: req.name,
+      client: req.client,
+      state: { muted: false, speaking: false, screen: false },
+      resumeTokenHash: hashHex(resumeToken),
+    };
+    room.participants.set(participant.id, participant);
+    this.meta.set(req.client, { role: 'guest', roomId: room.id, peerId: participant.id });
+    const others = this.participantsFor(room, participant.id);
+    req.client.send({
+      type: 'join.accepted',
+      selfId: participant.id,
+      resumeToken,
+      participants: others,
+      iceServers: buildIceServers(this.config, participant.id),
+      history: room.chatHistory.slice(-50),
+    });
+    this.broadcastOthers(room, participant.id, {
+      type: 'peer.joined',
+      peer: this.guestPublic(participant),
+    });
+    this.sendHostState(room);
+    this.log(`guest joined ${participant.id}`);
+  }
+
+  resumeFailed(client) {
+    client.send({ type: 'error', code: 'RESUME_EXPIRED', message: 'Сессия истекла, требуется повторное подтверждение' });
+  }
+
+  guestResume(client, msg) {
+    const token = typeof msg?.resumeToken === 'string' ? msg.resumeToken : '';
+    if (!token) {
+      this.resumeFailed(client);
+      return;
+    }
+    const gate = this.consumeJoinAttempt(client.ip);
+    if (!gate.allowed) {
+      client.send({ type: 'error', code: 'RATE_LIMITED', message: 'Слишком много попыток. Попробуйте позже.' });
+      return;
+    }
+    const key = hashHex(token);
+    let room = null;
+    let entry = null;
+    for (const r of this.rooms.values()) {
+      const e = r.resumeEntries.get(key);
+      if (e) { room = r; entry = e; break; }
+    }
+    if (!room || !entry) {
+      this.resumeFailed(client);
+      return;
+    }
+    if (!entry) {
+      this.resumeFailed(client);
+      return;
+    }
+    clearTimeout(entry.timer);
+    room.resumeEntries.delete(key);
+    if (room.participants.size >= room.maxParticipants - 1) {
+      this.resumeFailed(client);
+      return;
+    }
+    const resumeToken = crypto.randomBytes(24).toString('base64url');
+    const participant = {
+      id: entry.peerId,
+      name: entry.name,
+      client,
+      state: entry.state || { muted: false, speaking: false, screen: false },
+      resumeTokenHash: hashHex(resumeToken),
+    };
+    room.participants.set(participant.id, participant);
+    this.meta.set(client, { role: 'guest', roomId: room.id, peerId: participant.id });
+    client.send({
+      type: 'join.accepted',
+      selfId: participant.id,
+      resumeToken,
+      participants: this.participantsFor(room, participant.id),
+      iceServers: buildIceServers(this.config, participant.id),
+      resumed: true,
+      history: room.chatHistory.slice(-50),
+    });
+    this.broadcastOthers(room, participant.id, {
+      type: 'peer.joined',
+      peer: this.guestPublic(participant),
+    });
+    this.sendHostState(room);
+    this.log(`guest resumed ${participant.id}`);
+  }
+
+  hostKick(client, msg) {
+    const room = this.assertHost(client);
+    const p = room.participants.get(msg.peerId);
+    if (!p) {
+      client.send({ type: 'error', code: 'PEER_NOT_FOUND', message: 'Участник не найден' });
+      return;
+    }
+    room.participants.delete(p.id);
+    const guestClient = p.client;
+    this.meta.set(guestClient, { role: 'idle' });
+    try {
+      guestClient.send({ type: 'kicked', reason: 'kicked' });
+      guestClient.close(4003, 'kicked');
+    } catch {
+      // ignore
+    }
+    this.broadcastOthers(room, p.id, { type: 'peer.left', peerId: p.id, reason: 'kicked' });
+    this.sendHostState(room);
+    this.log(`guest kicked ${p.id}`);
+  }
+
+  hostEnd(client) {
+    const room = this.assertHost(client);
+    this.closeRoom(room, 'host_ended');
+  }
+
+  closeRoom(room, reason) {
+    if (!room || !this.rooms.has(room.id)) return;
+    this.rooms.delete(room.id);
+    clearTimeout(room.host.graceTimer);
+    for (const req of room.pending.values()) {
+      clearTimeout(req.timer);
+      this.meta.set(req.client, { role: 'idle' });
+      try {
+        req.client.send({ type: 'join.declined', reason: 'room_closed' });
+        req.client.close(4003, 'closed');
+      } catch {
+        // ignore
+      }
+    }
+    room.pending.clear();
+    for (const entry of room.resumeEntries.values()) clearTimeout(entry.timer);
+    room.resumeEntries.clear();
+    for (const p of room.participants.values()) {
+      this.meta.set(p.client, { role: 'idle' });
+      try {
+        p.client.send({ type: 'room.closed', reason });
+        p.client.close(4003, 'closed');
+      } catch {
+        // ignore
+      }
+    }
+    room.participants.clear();
+    if (room.host.client) {
+      const hc = room.host.client;
+      this.meta.set(hc, { role: 'idle' });
+      try {
+        hc.send({ type: 'room.closed', reason });
+        hc.close(4003, 'closed');
+      } catch {
+        // ignore
+      }
+      room.host.client = null;
+      room.host.online = false;
+    }
+    this.log(`room closed ${room.id} reason=${reason}`);
+  }
+
+  signal(client, msg) {
+    const m = this.meta.get(client);
+    const room = this.roomForClient(client);
+    if (!room || !m) {
+      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    }
+    let from;
+    if (m.role === 'host') {
+      if (room.host.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      from = 'host';
+    } else if (m.role === 'guest') {
+      const p = room.participants.get(m.peerId);
+      if (!p || p.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      from = p.id;
+    } else {
+      throw new RoomError('FORBIDDEN', 'Сигналинг доступен только участникам комнаты');
+    }
+    const to = msg.to;
+    if (to === from) return;
+    let target = null;
+    if (to === 'host') target = room.host.client;
+    else target = room.participants.get(to)?.client || null;
+    if (!target) {
+      this.log(`signal dropped from=${from} to=${to} type=${msg.data?.type || 'unknown'}`);
+      return;
+    }
+    target.send({ type: 'signal', from, data: msg.data });
+  }
+
+  stateUpdate(client, msg) {
+    const m = this.meta.get(client);
+    const room = this.roomForClient(client);
+    if (!room || !m) {
+      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    }
+    const state = { muted: !!msg.muted, speaking: !!msg.speaking, screen: !!msg.screen };
+    let from;
+    if (m.role === 'host') {
+      if (room.host.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      room.host.state = state;
+      from = 'host';
+    } else if (m.role === 'guest') {
+      const p = room.participants.get(m.peerId);
+      if (!p || p.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      p.state = state;
+      from = p.id;
+    } else {
+      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    }
+    this.broadcastOthers(room, from, { type: 'peer.state', peerId: from, ...state });
+  }
+
+  chat(client, msg) {
+    const room = this.roomForClient(client);
+    const m = this.meta.get(client);
+    if (!room || !m) {
+      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    }
+    let fromId;
+    let fromName;
+    if (m.role === 'host') {
+      if (room.host.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      fromId = 'host';
+      fromName = 'Zisvit';
+    } else if (m.role === 'guest') {
+      const p = room.participants.get(m.peerId);
+      if (!p || p.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      fromId = p.id;
+      fromName = p.name || 'Гость';
+    } else {
+      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    }
+    const text = String(msg.text || '').trim().slice(0, 1000);
+    if (!text) throw new RoomError('INVALID_MESSAGE', 'Пустое сообщение');
+    const out = { type: 'chat.message', from: fromId, name: fromName, text, at: Date.now() };
+    room.chatHistory.push({ from: fromId, name: fromName, text, at: out.at });
+    if (room.chatHistory.length > 50) room.chatHistory.splice(0, room.chatHistory.length - 50);
+    this.broadcastRoom(room, out);
+  }
+
+  file(client, msg) {
+    const room = this.roomForClient(client);
+    const m = this.meta.get(client);
+    if (!room || !m) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    let fromId;
+    let fromName;
+    if (m.role === 'host') {
+      if (room.host.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      fromId = 'host';
+      fromName = 'Zisvit';
+    } else if (m.role === 'guest') {
+      const p = room.participants.get(m.peerId);
+      if (!p || p.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      fromId = p.id;
+      fromName = p.name || 'Гость';
+    } else {
+      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    }
+    const now = Date.now();
+    const tx = m.fileTx;
+    const expired = tx && now - tx.startedAt > 600000;
+    if (expired) m.fileTx = null;
+    const active = m.fileTx || null;
+
+    if (msg.type === 'file.start') {
+      if (active) throw new RoomError('RATE_LIMITED', 'Дождитесь окончания текущей передачи');
+      m.fileTx = { id: msg.id, size: msg.size, chunks: msg.chunks, next: 0, bytes: 0, startedAt: now };
+      const out = {
+        type: 'file.start', from: fromId, fromName, at: now,
+        id: msg.id, name: msg.name, encName: msg.encName || null,
+        size: msg.size, mime: msg.mime, chunks: msg.chunks, sha: msg.sha || null,
+      };
+      this.broadcastRoom(room, out);
+      return;
+    }
+    if (!active || active.id !== msg.id) throw new RoomError('INVALID_MESSAGE', 'Передача файла не найдена');
+    if (msg.type === 'file.chunk') {
+      if (msg.i !== active.next) throw new RoomError('INVALID_MESSAGE', 'Нарушен порядок частей файла');
+      // Bound incoming payload to ~2x declared size: base64 (1.33x) plus
+      // AES-GCM E2E ciphertext of base64 (~1.78x total).
+      if (active.bytes + msg.data.length > active.size * 2 + 131072) throw new RoomError('TOO_LARGE', 'Файл превышает объявленный размер');
+      active.next += 1;
+      active.bytes += msg.data.length;
+      this.broadcastRoom(room, { type: 'file.chunk', from: fromId, id: msg.id, i: msg.i, data: msg.data });
+      return;
+    }
+    if (msg.type === 'file.end') {
+      if (active.next !== active.chunks) throw new RoomError('INVALID_MESSAGE', 'Файл передан не полностью');
+      m.fileTx = null;
+      this.broadcastRoom(room, { type: 'file.end', from: fromId, id: msg.id });
+      return;
+    }
+    if (msg.type === 'file.cancel') {
+      m.fileTx = null;
+      this.broadcastRoom(room, { type: 'file.cancel', from: fromId, id: msg.id });
+    }
+  }
+
+  typing(client, msg) {
+    const room = this.roomForClient(client);
+    const m = this.meta.get(client);
+    if (!room || !m) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    let fromId;
+    let fromName;
+    if (m.role === 'host' && room.host.client === client) {
+      fromId = 'host'; fromName = 'Zisvit';
+    } else if (m.role === 'guest') {
+      const p = room.participants.get(m.peerId);
+      if (!p || p.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      fromId = p.id; fromName = p.name || 'Гость';
+    } else {
+      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    }
+    this.broadcastOthers(room, fromId, { type: 'peer.typing', from: fromId, name: fromName, typing: !!msg.typing });
+  }
+
+  broadcastRoom(room, out) {
+    if (room.host.online && room.host.client) room.host.client.send(out);
+    for (const p of room.participants.values()) {
+      if (p.client) p.client.send(out);
+    }
+  }
+
+  disconnect(client) {
+    const m = this.meta.get(client);
+    this.meta.delete(client);
+    if (!m) return;
+    const room = m.roomId ? this.rooms.get(m.roomId) : null;
+    if (!room) return;
+    if (m.role === 'host') {
+      if (room.host.client !== client) return;
+      room.host.client = null;
+      room.host.online = false;
+      this.broadcastGuests(room, { type: 'host.offline' });
+      clearTimeout(room.host.graceTimer);
+      room.host.graceTimer = setTimeout(() => {
+        if (this.rooms.has(room.id) && !room.host.online) this.closeRoom(room, 'host_timeout');
+      }, this.config.hostGraceMs);
+      room.host.graceTimer.unref?.();
+      return;
+    }
+    if (m.role === 'pending') {
+      this.removePending(room, m.requestId);
+      return;
+    }
+    if (m.role === 'guest') {
+      const p = room.participants.get(m.peerId);
+      if (!p || p.client !== client) return;
+      room.participants.delete(p.id);
+      this.broadcastOthers(room, p.id, { type: 'peer.left', peerId: p.id, reason: 'disconnected' });
+      this.sendHostState(room);
+      const entry = { peerId: p.id, name: p.name, state: p.state, createdAt: Date.now(), timer: null };
+      entry.timer = setTimeout(() => {
+        room.resumeEntries.delete(p.resumeTokenHash);
+      }, this.config.guestResumeMs);
+      entry.timer.unref?.();
+      room.resumeEntries.set(p.resumeTokenHash, entry);
+    }
+  }
+}

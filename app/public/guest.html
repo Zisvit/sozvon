@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ru" data-base="{{BASE}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="color-scheme" content="dark">
+  <title>Курилка — вход в комнату</title>
+  <link rel="icon" href="{{BASE}}/icons/logo.svg" type="image/svg+xml">
+  <link rel="manifest" href="{{BASE}}/manifest.webmanifest">
+  <link rel="stylesheet" href="{{BASE}}/styles.css">
+</head>
+<body class="page page--guest">
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+  <div id="netBanner" class="banner banner--warn" role="status" hidden>Нет соединения с интернетом. Проверьте сеть.</div>
+  <div id="liveRegion" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="remoteAudio" hidden></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">
+        <img src="{{BASE}}/cigarette.png" alt="" width="28" height="28" class="brand__mark-img" loading="lazy" decoding="async">
+      </span>
+      <span class="brand__name">Курилка</span>
+      <span class="brand__tag">гость</span>
+    </div>
+    <div id="callTopbar" class="topbar__actions" hidden>
+      <span id="connPill" class="status-pill status-pill--connecting" data-tone="connecting" role="status" aria-live="polite"><span class="status-pill__dot" aria-hidden="true"></span><span class="status-pill__text">Подключение…</span></span>
+      <span id="netQuality" class="net-pill" data-quality="waiting" role="status" aria-live="polite" title="Задержка и качество связи"><span class="net-pill__dot" aria-hidden="true"></span><span id="netQualityText" class="net-pill__text">связь: …</span></span>
+    </div>
+  </header>
+
+  <div id="connBanner" class="banner banner--warn" role="status" hidden>Связь с сервером прервана. Пытаемся восстановить соединение…</div>
+
+  <main id="main" class="guest-main">
+    <!-- Form -->
+    <section id="entryView" class="card card--auth" aria-labelledby="entryTitle">
+      <div class="auth-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+      </div>
+      <p class="eyebrow">Приглашение в звонок</p>
+      <h1 id="entryTitle">Вход в комнату</h1>
+      <p class="muted">Представьтесь. Zisvit увидит вашу заявку и подтвердит вход.</p>
+      <form id="joinForm" class="form" novalidate>
+        <label class="field">
+          <span class="field__label">Ваше имя</span>
+          <span class="field__control">
+            <input id="nameInput" name="name" type="text" autocomplete="name" required maxlength="32" placeholder="Например, Pudge" enterkeyhint="go" autocapitalize="words">
+          </span>
+        </label>
+        <p id="joinError" class="form-error" role="alert" hidden></p>
+        <button id="joinSubmit" class="btn btn--primary btn--block btn--lg" type="submit">Попросить доступ</button>
+      </form>
+      <p class="hint"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg> Микрофон запросим только после того, как Zisvit вас впустит.</p>
+    </section>
+
+    <!-- Waiting -->
+    <section id="waitingView" class="card card--waiting" aria-labelledby="waitingTitle" hidden>
+      <div class="waiting-pulse" aria-hidden="true">
+        <span class="waiting-pulse__ring"></span>
+        <span class="waiting-pulse__dot"></span>
+      </div>
+      <p class="eyebrow">Заявка отправлена</p>
+      <h1 id="waitingTitle">Ожидаем подтверждение Zisvit</h1>
+      <p class="muted">Как только Zisvit примет заявку, звонок начнётся автоматически. Не закрывайте эту вкладку.</p>
+      <div class="waiting-card">
+        <span class="avatar avatar--md avatar--c1" id="waitingAvatar" aria-hidden="true">?</span>
+        <div>
+          <strong id="waitingName">Гость</strong>
+          <span class="muted muted--sm" id="waitingStatus">Ждём ответа…</span>
+        </div>
+      </div>
+      <p id="waitingError" class="form-error" role="alert" hidden></p>
+      <button id="cancelJoinBtn" class="btn btn--secondary btn--block" type="button">Отменить заявку</button>
+    </section>
+
+    <!-- Call -->
+    <section id="callView" class="call-layout" aria-labelledby="callTitle" hidden>
+      <div class="stage-column">
+        <div class="stage">
+          <div class="stage__head">
+            <div>
+              <h1 id="callTitle" class="room-title">Комната</h1>
+              <p id="callMeta" class="muted muted--sm">Подключение к участникам…</p>
+            </div>
+            <span id="hostPresence" class="badge badge--ok"><span class="dot" aria-hidden="true"></span>Zisvit на связи</span>
+          </div>
+
+          <div id="audioBanner" class="banner banner--info banner--action" role="status" hidden>
+            <span>Браузер заблокировал звук. Нажмите, чтобы слышать участников.</span>
+            <button id="enableSoundBtn" class="btn btn--primary btn--sm" type="button">Включить звук</button>
+          </div>
+
+          <div id="tiles" class="tiles" role="list" aria-label="Участники звонка"></div>
+        </div>
+
+        <section class="card chat-card chat-card--main" aria-labelledby="chatTitle">
+          <div class="card__head">
+            <h2 id="chatTitle" class="card__title">Чат комнаты</h2>
+            <span id="typingNote" class="typing-note" aria-live="polite" hidden></span>
+            <div class="chat-head-right">
+              <span id="chatE2E" class="chat-e2e chat-e2e--inline" data-state="warn" title="Сквозное шифрование сообщений в браузере">E2E</span>
+              <span id="chatCount" class="count" aria-label="Количество сообщений">0</span>
+            </div>
+          </div>
+          <div id="chatLog" class="chat-log" aria-live="polite" aria-relevant="additions" aria-label="Сообщения чата"></div>
+          <p id="chatEmpty" class="empty-note empty-note--sm">Сообщений пока нет. Напишите первым.</p>
+          <form id="chatForm" class="chat-form" autocomplete="off">
+            <input id="fileInput" type="file" multiple hidden aria-label="Выбрать файлы">
+            <button id="fileAttachBtn" class="btn btn--ghost btn--sm chat-attach" type="button" title="Прикрепить файл" aria-label="Прикрепить файл">
+              <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <label class="sr-only" for="chatInput">Сообщение</label>
+            <input id="chatInput" class="chat-input" type="text" maxlength="1000" placeholder="Сообщение…" enterkeyhint="send">
+            <button id="chatSendBtn" class="btn btn--secondary btn--sm chat-send" type="submit">Отправить</button>
+          </form>
+        </section>
+      </div>
+
+      <aside class="sidebar" aria-label="Управление звонком">
+        <section class="card controls-card" aria-labelledby="controlsTitle">
+          <h2 id="controlsTitle" class="card__title">Ваш микрофон</h2>
+          <div class="mic-row">
+            <button id="micBtn" class="mic-btn" type="button" aria-pressed="false" aria-label="Выключить микрофон">
+              <svg class="icon icon--mic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+            </button>
+            <div class="mic-row__text">
+              <strong id="micStateLabel">Микрофон включён</strong>
+              <span id="micStateHint" class="muted muted--sm">Говорите — участники услышат вас</span>
+            </div>
+          </div>
+          <p id="micError" class="form-error" role="alert" hidden></p>
+          <button id="retryMicBtn" class="btn btn--secondary btn--sm" type="button" hidden>Включить микрофон</button>
+
+          <div class="screen-share-block" aria-label="Трансляция экрана">
+            <div class="screen-share-row">
+              <button id="screenShareBtn" class="btn btn--secondary btn--sm screen-share-btn" type="button" aria-pressed="false" title="Показать экран">
+                <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="m8 21 4-4 4 4"/><path d="M12 17v4"/></svg>
+                <span id="screenShareLabel">Показать экран</span>
+              </button>
+              <button id="screenSettingsBtn" class="btn btn--ghost btn--sm screen-settings-btn" type="button" aria-expanded="false" aria-controls="screenSettingsPanel" title="Настройки трансляции экрана">
+                <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.08l-.13-.09a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.09.13a2 2 0 0 1 .08 2.1l-.09.15a2 2 0 0 1-1.74 1H4a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.08 2.1l-.09.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.09a2 2 0 0 1 2.1-.08l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.08l.13.09a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.09-.13a2 2 0 0 1-.08-2.1l.09-.15a2 2 0 0 1 1.74-1H20a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .08-2.1l.09-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.09a2 2 0 0 1-2.1.08l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span class="sr-only">Настройки экрана</span>
+              </button>
+              <button id="screenPreviewBtn" class="btn btn--ghost btn--sm screen-preview-btn" type="button" title="Показать передаваемое изображение на весь экран">
+                <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+                <span>На весь экран</span>
+              </button>
+            </div>
+            <div id="screenSettingsPanel" class="screen-settings" hidden>
+              <label class="screen-settings__row">
+                <span class="screen-settings__label">Качество</span>
+                <select id="screenQuality" class="screen-settings__select">
+                  <option value="auto">Авто</option>
+                  <option value="2160">2160p (4K)</option>
+                  <option value="1440">1440p (QHD)</option>
+                  <option value="1080">1080p (Full HD)</option>
+                  <option value="720">720p (HD)</option>
+                  <option value="480">480p (эконом)</option>
+                </select>
+              </label>
+              <label class="screen-settings__row">
+                <span class="screen-settings__label">FPS</span>
+                <select id="screenFps" class="screen-settings__select">
+                  <option value="auto">Авто</option>
+                  <option value="60">60 fps</option>
+                  <option value="30">30 fps</option>
+                  <option value="15">15 fps</option>
+                  <option value="5">5 fps (эконом)</option>
+                </select>
+              </label>
+              <label class="screen-settings__row screen-settings__row--check">
+                <input id="screenAudioToggle" type="checkbox">
+                <span>Транслировать звук системы</span>
+              </label>
+              <label class="screen-settings__row screen-settings__row--check">
+                <input id="screenPreviewToggle" type="checkbox">
+                <span>Окно просмотра своего экрана</span>
+              </label>
+              <label class="screen-settings__row screen-settings__row--check">
+                <input id="autoAdaptToggle" type="checkbox" checked>
+                <span>Снижать качество при плохой связи</span>
+              </label>
+              <p class="muted muted--sm screen-settings__hint">Звук системы — при выборе вкладки/экрана с аудио (зависит от браузера). Качество/FPS применяются сразу (перезахват экрана); фактические значения зависят от источника захвата и браузера. Превью удобно для проверки потока; при захвате всего экрана внутри него будет «экран в экране».</p>
+            </div>
+            <p id="screenStatus" class="screen-status" aria-live="polite" title="Нажмите, чтобы настроить разрешение и FPS">Экран не транслируется</p>
+            <p id="screenError" class="form-error" role="alert" hidden></p>
+          </div>
+
+          <label class="switch-row" for="noiseToggle">
+            <span class="switch-row__text">
+              <strong>Шумоподавление</strong>
+              <span class="muted muted--sm">Эхоподавление и автоусиление</span>
+            </span>
+            <span class="switch">
+              <input id="noiseToggle" type="checkbox" role="switch" checked>
+              <span class="switch__track" aria-hidden="true"></span>
+            </span>
+          </label>
+        </section>
+
+        <section class="card info-card" aria-labelledby="infoTitle">
+          <h2 id="infoTitle" class="card__title">В звонке</h2>
+          <p class="muted muted--sm">Громкость каждого участника можно менять отдельно на его карточке. Микрофон и шумоподавление действуют только на вашем устройстве.</p>
+          <ul class="tips">
+            <li>Наденьте наушники, чтобы избежать эха.</li>
+            <li>Ссылка персональная — не пересылайте её незнакомым людям.</li>
+          </ul>
+        </section>
+
+        <button id="leaveBtn" class="btn btn--danger-ghost btn--block" type="button">
+          <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><path d="m2 2 20 20"/></svg>
+          Выйти из звонка
+        </button>
+      </aside>
+    </section>
+
+    <!-- Ended / declined -->
+    <section id="endedView" class="card card--waiting ended-card" aria-labelledby="endedTitle" hidden>
+      <div class="ended__icon" id="endedIcon" aria-hidden="true"></div>
+      <p class="eyebrow" id="endedEyebrow">Звонок завершён</p>
+      <h1 id="endedTitle">Не удалось войти</h1>
+      <p id="endedText" class="muted"></p>
+      <div class="ended__actions ended__actions--single">
+        <button id="endedRetryBtn" class="btn btn--primary btn--block btn--lg" type="button">Попробовать снова</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="{{BASE}}/guest.js"></script>
+  <div id="screenPreviewFloat" class="screen-preview-float" hidden>
+    <video id="screenPreviewVideo" autoplay playsinline muted disablepictureinpicture aria-label="Превью вашего экрана"></video>
+    <span class="screen-preview-float__label">Ваш экран · нажмите для полного экрана</span>
+    <button id="screenPreviewClose" class="screen-preview-float__close" type="button" aria-label="Скрыть превью">&times;</button>
+  </div>
+</body>
+</html>

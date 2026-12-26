@@ -1,0 +1,1767 @@
+import { clamp, loadNoisePref, saveNoisePref, wsUrl } from './shared.js';
+
+const DECLINE_TEXT = {
+  invalid_link: 'Ссылка недействительна или устарела. Попросите у Zisvit новую ссылку.',
+  full: 'В комнате уже максимальное число участников.',
+  busy: 'Слишком много заявок одновременно. Попробуйте чуть позже.',
+  declined_by_host: 'Zisvit отклонил вашу заявку.',
+  timeout: 'Zisvit не ответил вовремя. Попробуйте ещё раз.',
+  room_closed: 'Комната уже закрыта.',
+};
+
+const ENDED_TEXT = {
+  kicked: 'Zisvit исключил вас из комнаты.',
+  host_ended: 'Zisvit завершил звонок.',
+  host_timeout: 'Zisvit отключился, комната закрыта.',
+  closed: 'Комната закрыта.',
+  replaced: 'Комната открыта в другой вкладке. Здесь соединение остановлено.',
+  unauthorized: 'Сессия Zisvit истекла. Войдите снова.',
+  no_room: 'Активная комната не найдена. Создайте новую.',
+  network: 'Не удалось восстановить соединение с сервером.',
+  resume_expired: 'Соединение прервалось, сессия истекла. Войдите в комнату снова.',
+};
+
+const GUEST_RECONNECT_WINDOW_MS = 27000;
+
+export class CallEngine {
+  constructor({ role, token = '', guestName = '', roomId = '', onEvent = null } = {}) {
+    this.role = role;
+    this.token = token;
+    this.guestName = guestName;
+    this.roomId = roomId || '';
+    this.listeners = new Set();
+    if (typeof onEvent === 'function') this.listeners.add(onEvent);
+
+    this.stopped = false;
+    this.terminal = false;
+    this.noReconnect = false;
+    this.restartRequested = false;
+    this.ws = null;
+    this.wsOpen = false;
+    this.connState = 'idle';
+    this.reconnectTimer = null;
+    this.reconnectAttempt = 0;
+    this.disconnectedAt = 0;
+    this.pingTimer = null;
+    this.lastServerMessageAt = 0;
+
+    this.phase = role === 'host' ? 'host' : 'idle';
+    this.inCall = false;
+    this.awaitingAttach = false;
+    this.roomId = null;
+    this.maxParticipants = 4;
+    this.iceServers = [];
+    this.pending = [];
+    this.resumeToken = null;
+    this.resuming = false;
+
+    this.self = {
+      id: role === 'host' ? 'host' : null,
+      name: role === 'host' ? 'Zisvit' : guestName,
+      isHost: role === 'host',
+      muted: false,
+      speaking: false,
+    };
+
+    this.peers = new Map();
+    this.noiseSuppression = loadNoisePref();
+    this.localStream = null;
+    this.hasMic = false;
+    this.micError = '';
+    this.micRequest = null;
+    this.micAutoTried = false;
+    this.audioBlocked = false;
+
+    this.audioCtx = null;
+    this.analyser = null;
+    this.speakBuf = null;
+    this.speakTimer = null;
+    this.audioContainer = null;
+
+    this.localScreenStream = null;
+    this.screenVideoTrack = null;
+    this.screenAudioTrack = null;
+    this.screenSharing = false;
+    this.screenAudioEnabled = false;
+    this.screenRequest = null;
+    this.screenError = '';
+    this.screenPrefs = this._loadScreenPrefs();
+    this.screenAudioWanted = !!this.screenPrefs.audio;
+
+    this.boundUnlock = () => this.unlockAudio();
+    this.boundPageHide = () => this.stop();
+  }
+
+  /* ------------------------------ public API ------------------------------ */
+
+  startHost() {
+    this.phase = 'host';
+    this.connect();
+    this.requestMicrophone();
+    window.addEventListener('pagehide', this.boundPageHide);
+    document.addEventListener('pointerdown', this.boundUnlock, { passive: true });
+  }
+
+  startGuest() {
+    this.phase = 'pending';
+    this.connect();
+    window.addEventListener('pagehide', this.boundPageHide);
+    document.addEventListener('pointerdown', this.boundUnlock, { passive: true });
+  }
+
+  cancelJoin() {
+    if (this.role !== 'guest') return;
+    this.noReconnect = true;
+    this.terminal = true;
+    if (this.phase === 'pending') this.send({ type: 'guest.cancel' });
+    this.phase = 'idle';
+    this.stop();
+  }
+
+  stop() {
+    if (this.stopped) return;
+    this.stopped = true;
+    this.clearReconnect();
+    this.stopPing();
+    if (this.ws) {
+      const ws = this.ws;
+      this.ws = null;
+      this.wsOpen = false;
+      try { ws.close(1000, 'bye'); } catch { /* ignore */ }
+    }
+    this.closeAllConnections({ removePeers: true });
+    this.teardownLocalMedia();
+    document.removeEventListener('pointerdown', this.boundUnlock);
+    window.removeEventListener('pagehide', this.boundPageHide);
+    if (this.audioContainer) {
+      this.audioContainer.remove();
+      this.audioContainer = null;
+    }
+  }
+
+  /* host controls */
+  decide(requestId, accept) {
+    if (this.role !== 'host') return;
+    this.pending = this.pending.filter((p) => p.requestId !== requestId);
+    this.send({ type: 'host.decide', requestId, accept: !!accept });
+    this.emitHostState();
+  }
+
+  kick(peerId) {
+    if (this.role !== 'host' || !peerId) return;
+    this.send({ type: 'host.kick', peerId });
+  }
+
+  endRoom() {
+    if (this.role !== 'host') return;
+    this.send({ type: 'host.end' });
+  }
+
+  setMuted(muted) {
+    const next = !!muted;
+    if (this.self.muted === next) return;
+    this.self.muted = next;
+    if (next) this.self.speaking = false;
+    if (this.localStream) {
+      for (const track of this.localStream.getAudioTracks()) track.enabled = !next;
+    }
+    this.emitLocal();
+    this.emitPeers();
+    this.sendState();
+  }
+
+  toggleMute() {
+    this.setMuted(!this.self.muted);
+  }
+
+  setNoiseSuppression(enabled) {
+    const next = !!enabled;
+    this.noiseSuppression = next;
+    saveNoisePref(next);
+    const track = this.localStream?.getAudioTracks?.()[0];
+    if (track && typeof track.applyConstraints === 'function') {
+      track.applyConstraints({
+        noiseSuppression: next,
+        echoCancellation: true,
+        autoGainControl: true,
+      }).catch(() => { /* browser may not support constraint */ });
+    }
+    this.emitLocal();
+  }
+
+  setPeerVolume(peerId, value) {
+    const peer = this.peers.get(peerId);
+    if (!peer) return;
+    peer.volume = clamp(value, 0, 1);
+    if (peer.audioEl) peer.audioEl.volume = peer.volume;
+    try { localStorage.setItem(`sozvon.vol.${peerId}`, String(peer.volume)); } catch { /* ignore */ }
+    this.emit('volume', { peerId, volume: peer.volume });
+  }
+
+  setPeerScreenVolume(peerId, value) {
+    const peer = this.peers.get(peerId);
+    if (!peer) return;
+    peer.screenVolume = clamp(value, 0, 1);
+    if (peer.screenAudioEl) peer.screenAudioEl.volume = peer.screenVolume;
+    try { localStorage.setItem(`sozvon.screenVol.${peerId}`, String(peer.screenVolume)); } catch { /* ignore */ }
+    this.emit('screen-volume', { peerId, volume: peer.screenVolume });
+  }
+
+  async requestMicrophone() {
+    if (this.stopped) return false;
+    if (this.hasMic) return true;
+    if (this.micRequest) return this.micRequest;
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      this.micError = 'Браузер не поддерживает доступ к микрофону. Вы слушаете комнату в режиме наблюдателя.';
+      this.emitLocal();
+      return false;
+    }
+    this.micError = '';
+    this.micRequest = (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: this.noiseSuppression,
+            autoGainControl: true,
+          },
+          video: false,
+        });
+        if (this.stopped && !this.inCall) {
+          for (const t of stream.getTracks()) t.stop();
+          return false;
+        }
+        const track = stream.getAudioTracks()[0];
+        if (!track) {
+          for (const t of stream.getTracks()) t.stop();
+          this.micError = 'Микрофон недоступен. Вы слушаете комнату в режиме наблюдателя.';
+          this.emitLocal();
+          return false;
+        }
+        this.localStream = stream;
+        this.hasMic = true;
+        this.micError = '';
+        track.enabled = !this.self.muted;
+        track.onended = () => {
+          if (this.localStream !== stream) return;
+          this.hasMic = false;
+          this.micError = 'Микрофон отключился. Включите его снова.';
+          this.emitLocal();
+        };
+        this.setupSpeakingDetector(stream);
+        this.emitLocal();
+        return true;
+      } catch (err) {
+        this.micError = this.describeMicError(err);
+        this.hasMic = false;
+        this.emitLocal();
+        return false;
+      } finally {
+        this.micRequest = null;
+        this.emitLocal();
+      }
+    })();
+    this.emitLocal();
+    return this.micRequest;
+  }
+
+  async enableMicrophone() {
+    const had = this.hasMic;
+    const ok = await this.requestMicrophone();
+    if (ok && !had && this.inCall && (this.role === 'host' || this.phase === 'inCall')) {
+      this.restartSignaling();
+    }
+    return ok;
+  }
+
+  unlockAudio() {
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
+    for (const peer of this.peers.values()) {
+      for (const el of [peer.audioEl, peer.screenAudioEl]) {
+        if (!el || !el.srcObject || !el.paused) continue;
+        try {
+          const p = el.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => this.refreshAudioBlocked()).catch(() => this.refreshAudioBlocked());
+          } else {
+            this.refreshAudioBlocked();
+          }
+        } catch {
+          this.refreshAudioBlocked();
+        }
+      }
+    }
+    this.refreshAudioBlocked();
+  }
+
+  hasBlockedAudio() {
+    for (const peer of this.peers.values()) {
+      for (const el of [peer.audioEl, peer.screenAudioEl]) {
+        if (el && el.srcObject && el.paused) return true;
+      }
+    }
+    return false;
+  }
+
+  refreshAudioBlocked() {
+    const blocked = this.hasBlockedAudio();
+    if (blocked !== this.audioBlocked) {
+      this.audioBlocked = blocked;
+      this.emit('audio', { blocked });
+    }
+  }
+
+  hasActiveAudio() {
+    for (const peer of this.peers.values()) {
+      if ((peer.audioEl && peer.audioEl.srcObject) || (peer.screenAudioEl && peer.screenAudioEl.srcObject)) return true;
+    }
+    return false;
+  }
+
+  getSelf() {
+    return {
+      id: this.self.id,
+      name: this.self.name,
+      isHost: this.self.isHost,
+      muted: this.self.muted,
+      speaking: this.self.speaking,
+      hasMic: this.hasMic,
+      noiseSuppression: this.noiseSuppression,
+      micError: this.micError,
+      requestingMic: !!this.micRequest,
+      screenSharing: this.screenSharing,
+      screenAudioEnabled: this.screenAudioEnabled,
+      screenAudioWanted: !!this.screenAudioWanted,
+      screenPrefs: { ...this.screenPrefs },
+      hasLocalVideo: !!(this.localScreenStream && this.screenVideoTrack && this.screenVideoTrack.readyState === 'live'),
+      screenError: this.screenError || '',
+      requestingScreen: !!this.screenRequest,
+    };
+  }
+
+  getPeers() {
+    return this.listPeers();
+  }
+
+  /* ------------------------------ events ------------------------------ */
+
+  on(fn) {
+    if (typeof fn !== 'function') return () => {};
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  emit(type, detail) {
+    for (const fn of [...this.listeners]) {
+      try { fn(type, detail); } catch (err) { console.error('engine event handler failed', err); }
+    }
+  }
+
+  setConn(state, detail = {}) {
+    if (this.connState === state && state !== 'reconnecting') return;
+    this.connState = state;
+    this.emit('connection', { state, attempt: this.reconnectAttempt, ...detail });
+  }
+
+  emitLocal() {
+    this.emit('local', this.getSelf());
+  }
+
+  emitPeers() {
+    this.emit('peers', { peers: this.listPeers() });
+  }
+
+  emitHostState() {
+    this.emit('host-state', {
+      pending: this.pending.map((p) => ({ ...p })),
+      maxParticipants: this.maxParticipants,
+      totalParticipants: 1 + [...this.peers.values()].filter((p) => !p.isHost).length,
+      roomId: this.roomId,
+    });
+  }
+
+  listPeers() {
+    const arr = [...this.peers.values()];
+    arr.sort((a, b) => {
+      if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
+      return a.name.localeCompare(b.name, 'ru') || a.id.localeCompare(b.id);
+    });
+    return arr.map((p) => ({
+      id: p.id,
+      name: p.name,
+      isHost: !!p.isHost,
+      muted: !!p.muted,
+      speaking: !!p.speaking,
+      screen: !!p.screen,
+      volume: p.volume,
+      conn: p.conn,
+      online: p.online !== false,
+      hasVideo: !!p.hasVideo,
+      videoStream: p.videoStream || null,
+    }));
+  }
+
+  /* ------------------------------ websocket ------------------------------ */
+
+  connect() {
+    if (this.stopped || this.terminal) return;
+    this.clearReconnect();
+    let ws;
+    try {
+      ws = new WebSocket(wsUrl());
+    } catch {
+      this.scheduleReconnect();
+      return;
+    }
+    this.ws = ws;
+    this.wsOpen = false;
+    if (this.connState !== 'reconnecting') this.setConn('connecting');
+    ws.onopen = () => {
+      if (this.ws !== ws) return;
+      this.wsOpen = true;
+      this.reconnectAttempt = 0;
+      this.lastServerMessageAt = Date.now();
+      this.startPing();
+      this.onSocketOpen();
+    };
+    ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
+      this.lastServerMessageAt = Date.now();
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (!msg || typeof msg.type !== 'string') return;
+      if (this.connState !== 'online') this.setConn('online');
+      this.handleMessage(msg);
+    };
+    ws.onclose = (ev) => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.wsOpen = false;
+      this.stopPing();
+      this.handleSocketClose(ev);
+    };
+    ws.onerror = () => { /* onclose follows */ };
+  }
+
+  onSocketOpen() {
+    if (this.role === 'host') {
+      this.awaitingAttach = true;
+      const msg = { type: 'host.attach' };
+      if (this.roomId) msg.roomId = this.roomId;
+      this.send(msg);
+      return;
+    }
+    if (this.phase === 'pending') {
+      this.send({ type: 'guest.join', token: this.token, name: this.guestName });
+    } else if (this.phase === 'inCall' && this.resumeToken) {
+      this.resuming = true;
+      this.send({ type: 'guest.resume', resumeToken: this.resumeToken });
+    }
+  }
+
+  handleSocketClose(ev) {
+    const wasRestart = this.restartRequested;
+    this.restartRequested = false;
+    const code = ev?.code;
+    if (this.stopped) {
+      this.connState = 'closed';
+      return;
+    }
+    if (this.noReconnect || this.terminal) {
+      this.connState = 'closed';
+      return;
+    }
+    if (this.role === 'host') {
+      if (code === 4004) {
+        this.finishWith('replaced');
+        return;
+      }
+      if (code === 4003) {
+        this.finishWith('closed');
+        return;
+      }
+      this.closeAllConnections({ keepPeers: true });
+      this.reconnectAttempt = wasRestart ? 0 : this.reconnectAttempt;
+      this.setConn('reconnecting');
+      this.scheduleReconnect(wasRestart ? 60 : undefined);
+      return;
+    }
+    // guest
+    if (code === 4003) {
+      this.finishWith('closed');
+      return;
+    }
+    if (this.phase === 'inCall') {
+      this.resuming = true;
+      if (!this.disconnectedAt) this.disconnectedAt = Date.now();
+      this.closeAllConnections({ keepPeers: true });
+      this.setConn('reconnecting');
+      this.scheduleReconnect(wasRestart ? 60 : undefined);
+      return;
+    }
+    if (this.phase === 'pending') {
+      if (!this.disconnectedAt) this.disconnectedAt = Date.now();
+      this.setConn('reconnecting');
+      this.scheduleReconnect(wasRestart ? 60 : undefined);
+      return;
+    }
+    this.connState = 'closed';
+  }
+
+  scheduleReconnect(delay) {
+    if (this.stopped || this.terminal || this.noReconnect) return;
+    if (this.reconnectTimer) return;
+    const inCallGuest = this.role === 'guest' && this.phase === 'inCall';
+    const pendingGuest = this.role === 'guest' && this.phase === 'pending';
+    if ((inCallGuest || pendingGuest) && this.disconnectedAt && Date.now() - this.disconnectedAt > GUEST_RECONNECT_WINDOW_MS) {
+      if (inCallGuest) {
+        this.finishWith('resume_expired');
+      } else {
+        this.finishWith('network');
+      }
+      return;
+    }
+    const attempt = this.reconnectAttempt++;
+    const backoff = [500, 1000, 2000, 3000, 5000][Math.min(attempt, 4)];
+    const wait = typeof delay === 'number' ? Math.max(30, delay) : backoff;
+    this.emit('connection', { state: 'reconnecting', attempt: attempt + 1 });
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect();
+    }, wait);
+  }
+
+  clearReconnect() {
+    if (this.reconnectTimer) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  startPing() {
+    this.stopPing();
+    this.pingTimer = window.setInterval(() => {
+      if (!this.ws || this.ws.readyState !== 1) return;
+      if (Date.now() - this.lastServerMessageAt > 50000) {
+        try { this.ws.close(4000, 'ping-timeout'); } catch { /* ignore */ }
+        return;
+      }
+      this.send({ type: 'ping' });
+    }, 20000);
+  }
+
+  stopPing() {
+    if (this.pingTimer) {
+      window.clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+  }
+
+  send(msg) {
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    try {
+      this.ws.send(JSON.stringify(msg));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  sendSignal(to, data) {
+    this.send({ type: 'signal', to, data });
+  }
+
+  sendState() {
+    if (!this.inCall) return;
+    this.send({ type: 'state.update', muted: !!this.self.muted, speaking: !!this.self.speaking, screen: !!this.screenSharing });
+  }
+
+  sendChat(text) {
+    const clean = String(text || '').trim().slice(0, 1000);
+    if (!clean) return false;
+    return this.send({ type: 'chat.send', text: clean });
+  }
+
+  sendTyping(typing) {
+    if (!this.inCall) return false;
+    return this.send({ type: 'chat.typing', typing: !!typing });
+  }
+
+  sendFileStart(meta) {
+    if (!this.inCall) return false;
+    return this.send({ type: 'file.start', ...meta });
+  }
+
+  sendFileChunk(id, i, data) {
+    if (!this.inCall) return false;
+    return this.send({ type: 'file.chunk', id, i, data });
+  }
+
+  sendFileEnd(id) {
+    if (!this.inCall) return false;
+    return this.send({ type: 'file.end', id });
+  }
+
+  sendFileCancel(id) {
+    return this.send({ type: 'file.cancel', id });
+  }
+
+  restartSignaling() {
+    if (this.stopped || this.terminal) return;
+    if (!this.ws || this.ws.readyState > 1) {
+      this.closeAllConnections({ keepPeers: true });
+      if (this.role === 'guest' && this.phase === 'inCall') this.disconnectedAt = Date.now();
+      this.scheduleReconnect(60);
+      return;
+    }
+    this.restartRequested = true;
+    try { this.ws.close(1000, 'restart'); } catch { this.restartRequested = false; }
+  }
+
+  /* ------------------------------ messages ------------------------------ */
+
+  handleMessage(msg) {
+    if (msg.type === 'pong') return;
+    if (msg.type === 'error') {
+      this.handleServerError(msg);
+      return;
+    }
+    if (msg.type === 'signal') {
+      if (msg.from && msg.data) this.handleSignal(msg.from, msg.data);
+      return;
+    }
+    if (msg.type === 'peer.joined') {
+      this.handlePeerJoined(msg.peer);
+      return;
+    }
+    if (msg.type === 'peer.left') {
+      this.handlePeerLeft(msg.peerId);
+      return;
+    }
+    if (msg.type === 'peer.state') {
+      this.handlePeerState(msg);
+      return;
+    }
+    if (msg.type === 'room.closed') {
+      this.handleRoomClosed(msg.reason);
+      return;
+    }
+    if (msg.type === 'chat.message') {
+      this.emit('chat-message', {
+        from: msg.from,
+        name: msg.name || (msg.from === 'host' ? 'Zisvit' : 'Гость'),
+        text: String(msg.text || '').slice(0, 1000),
+        at: Number(msg.at) || Date.now(),
+        self: msg.from === this.selfId,
+      });
+      return;
+    }
+    if (msg.type === 'file.start' || msg.type === 'file.chunk' || msg.type === 'file.end' || msg.type === 'file.cancel') {
+      this.emit('file', { ...msg, self: msg.from === this.selfId });
+      return;
+    }
+    if (msg.type === 'chat.history') {
+      this.emit('chat-history', { items: Array.isArray(msg.items) ? msg.items : [] });
+      return;
+    }
+    if (msg.type === 'peer.typing') {
+      this.emit('peer-typing', { from: msg.from, name: msg.name, typing: !!msg.typing });
+      return;
+    }
+    if (this.role === 'host') {
+      switch (msg.type) {
+        case 'room.state':
+          this.handleHostRoomState(msg);
+          break;
+        case 'join.request':
+          if (msg.requestId && !this.pending.some((p) => p.requestId === msg.requestId)) {
+            this.pending.push({ requestId: msg.requestId, guestId: msg.guestId, name: msg.name });
+            this.emitHostState();
+            this.emit('join-request', { requestId: msg.requestId, name: msg.name });
+          }
+          break;
+        default:
+          break;
+      }
+      return;
+    }
+    // guest-only messages
+    switch (msg.type) {
+      case 'join.pending':
+        this.disconnectedAt = 0;
+        this.resuming = false;
+        this.emit('join-pending', { requestId: msg.requestId });
+        break;
+      case 'join.accepted':
+        this.handleJoinAccepted(msg);
+        break;
+      case 'join.declined':
+        this.terminal = true;
+        this.phase = 'idle';
+        this.emit('declined', { reason: msg.reason, message: DECLINE_TEXT[msg.reason] || 'Не удалось войти в комнату.' });
+        break;
+      case 'kicked':
+        this.finishWith('kicked');
+        break;
+      case 'host.online':
+      case 'host.offline': {
+        const peer = this.peers.get('host');
+        if (peer) {
+          peer.online = msg.type === 'host.online';
+          this.emitPeers();
+        }
+        this.emit(msg.type === 'host.online' ? 'host-online' : 'host-offline', {});
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  handleServerError(msg) {
+    if (msg.code === 'RESUME_EXPIRED' && this.role === 'guest' && this.resuming) {
+      this.resuming = false;
+      this.finishWith('resume_expired');
+      return;
+    }
+    if (this.role === 'guest' && this.phase === 'pending' && (msg.code === 'INVALID_NAME' || msg.code === 'ALREADY_PENDING')) {
+      this.emit('join-error', { code: msg.code, message: msg.message || 'Не удалось отправить заявку.' });
+      return;
+    }
+    if (msg.code === 'UNAUTHORIZED' || msg.code === 'NO_ROOM') {
+      if (this.role === 'host') {
+        this.finishWith(msg.code === 'UNAUTHORIZED' ? 'unauthorized' : 'no_room');
+        return;
+      }
+    }
+    this.emit('server-error', { code: msg.code, message: msg.message || 'Ошибка сервера' });
+  }
+
+  finishWith(reason) {
+    if (this.terminal && this.connState === 'closed') return;
+    this.terminal = true;
+    this.resuming = false;
+    this.clearReconnect();
+    this.stopPing();
+    const message = ENDED_TEXT[reason] || ENDED_TEXT.closed;
+    this.emit('ended', { reason, message });
+    this.inCall = false;
+    this.phase = this.role === 'guest' ? 'idle' : this.phase;
+    this.closeAllConnections({ removePeers: true });
+    this.teardownLocalMedia();
+    if (this.ws) {
+      const ws = this.ws;
+      this.ws = null;
+      this.wsOpen = false;
+      try { ws.close(1000, 'ended'); } catch { /* ignore */ }
+    }
+    this.connState = 'closed';
+    this.emit('connection', { state: 'closed', reason });
+  }
+
+  handleRoomClosed(reason) {
+    let mapped;
+    if (this.role === 'host') mapped = reason === 'host_timeout' ? 'host_timeout' : 'host_ended';
+    else if (reason === 'host_ended' || reason === 'host_timeout') mapped = reason === 'host_timeout' ? 'host_timeout' : 'host_ended';
+    else mapped = 'closed';
+    this.finishWith(mapped);
+  }
+
+  /* ------------------------------ host flow ------------------------------ */
+
+  handleHostRoomState(msg) {
+    const firstAttach = this.awaitingAttach;
+    this.awaitingAttach = false;
+    if (msg.roomId) this.roomId = msg.roomId;
+    if (Array.isArray(msg.iceServers) && msg.iceServers.length) this.iceServers = msg.iceServers;
+    if (Number.isInteger(msg.maxParticipants)) this.maxParticipants = msg.maxParticipants;
+    this.pending = Array.isArray(msg.pending)
+      ? msg.pending.filter((p) => p && p.requestId).map((p) => ({ requestId: p.requestId, guestId: p.guestId, name: p.name || 'Гость' }))
+      : [];
+    this.inCall = true;
+    const guests = (Array.isArray(msg.participants) ? msg.participants : []).filter((p) => p && p.id && p.id !== 'host');
+    if (firstAttach) {
+      this.closeAllConnections({ removePeers: true });
+    }
+    const seen = new Set();
+    for (const p of guests) {
+      seen.add(p.id);
+      const existing = this.peers.get(p.id);
+      if (existing) {
+        this.updatePeerFields(existing, p);
+        if (firstAttach) this.startOffer(existing);
+      } else {
+        const peer = this.addPeer(p);
+        this.startOffer(peer);
+      }
+    }
+    for (const id of [...this.peers.keys()]) {
+      if (!seen.has(id)) this.removePeer(id);
+    }
+    if (firstAttach) this.sendState();
+    this.emitPeers();
+    this.emitHostState();
+  }
+
+  handlePeerJoined(peer) {
+    if (!peer || !peer.id || peer.id === this.self.id) return;
+    const existing = this.peers.get(peer.id);
+    if (existing) {
+      this.updatePeerFields(existing, peer);
+      // Existing peer re-joined/resumed: rebuild the connection from scratch.
+      if (this.role === 'host' || this.isInitiator(peer.id)) {
+        this.startOffer(existing);
+      } else {
+        this.closePeerPc(existing);
+      }
+      this.emitPeers();
+      return;
+    }
+    const added = this.addPeer(peer);
+    if (this.isInitiator(added.id)) this.startOffer(added);
+    this.emitPeers();
+  }
+
+  handlePeerLeft(peerId) {
+    if (!peerId) return;
+    if (this.removePeer(peerId)) this.emitPeers();
+  }
+
+  handlePeerState(msg) {
+    const peer = this.peers.get(msg.peerId);
+    if (!peer) return;
+    let changed = false;
+    if (typeof msg.muted === 'boolean' && peer.muted !== msg.muted) {
+      peer.muted = msg.muted;
+      changed = true;
+    }
+    if (typeof msg.speaking === 'boolean' && peer.speaking !== msg.speaking) {
+      peer.speaking = msg.speaking;
+      changed = true;
+    }
+    if (typeof msg.screen === 'boolean' && peer.screen !== msg.screen) {
+      peer.screen = msg.screen;
+      changed = true;
+    }
+    if (changed) this.emitPeers();
+  }
+
+  /* ------------------------------ guest flow ------------------------------ */
+
+  handleJoinAccepted(msg) {
+    this.phase = 'inCall';
+    this.inCall = true;
+    this.resuming = false;
+    this.disconnectedAt = 0;
+    if (msg.selfId) {
+      this.self.id = msg.selfId;
+      if (msg.name) this.self.name = msg.name;
+    }
+    if (msg.resumeToken) this.resumeToken = msg.resumeToken;
+    if (Array.isArray(msg.iceServers) && msg.iceServers.length) this.iceServers = msg.iceServers;
+    this.closeAllConnections({ removePeers: true });
+    const list = Array.isArray(msg.participants) ? msg.participants : [];
+    for (const p of list) {
+      if (!p || !p.id || p.id === this.self.id) continue;
+      const peer = this.addPeer(p);
+      if (peer.id === 'host') peer.online = true;
+      if (this.isInitiator(peer.id)) this.startOffer(peer);
+    }
+    this.emitPeers();
+    this.sendState();
+    this.emit('accepted', { resumed: !!msg.resumed, selfId: this.self.id, history: Array.isArray(msg.history) ? msg.history : [] });
+    if (!this.micAutoTried) {
+      this.micAutoTried = true;
+      this.requestMicrophone();
+    }
+  }
+
+  /* ------------------------------ peer / pc management ------------------------------ */
+
+  addPeer(info) {
+    let volume = 1;
+    try {
+      const saved = localStorage.getItem(`sozvon.vol.${info.id}`);
+      if (saved !== null && !Number.isNaN(Number(saved))) volume = clamp(saved, 0, 1);
+    } catch { /* ignore */ }
+    let screenVolume = 1;
+    try {
+      const saved = localStorage.getItem(`sozvon.screenVol.${info.id}`);
+      if (saved !== null && !Number.isNaN(Number(saved))) screenVolume = clamp(saved, 0, 1);
+    } catch { /* ignore */ }
+    const peer = {
+      id: info.id,
+      name: info.name || 'Участник',
+      isHost: !!info.isHost,
+      muted: !!info.muted,
+      speaking: !!info.speaking,
+      screen: !!info.screen,
+      online: info.online !== false,
+      volume,
+      screenVolume,
+      pc: null,
+      audioEl: null,
+      screenAudioEl: null,
+      videoStream: null,
+      videoTrackId: null,
+      hasVideo: false,
+      pendingCandidates: [],
+      signalChain: Promise.resolve(),
+      conn: 'idle',
+      restartTimer: null,
+    };
+    this.peers.set(peer.id, peer);
+    return peer;
+  }
+
+  updatePeerFields(peer, info) {
+    if (info.name) peer.name = info.name;
+    if (typeof info.isHost === 'boolean') peer.isHost = info.isHost;
+    if (typeof info.muted === 'boolean') peer.muted = info.muted;
+    if (typeof info.speaking === 'boolean') peer.speaking = info.speaking;
+    if (typeof info.screen === 'boolean') peer.screen = info.screen;
+  }
+
+  removePeer(peerId) {
+    const peer = this.peers.get(peerId);
+    if (!peer) return false;
+    this.closePeerPc(peer);
+    this.detachAudio(peer);
+    this.peers.delete(peerId);
+    return true;
+  }
+
+  isInitiator(peerId) {
+    if (!this.self.id) return false;
+    return String(this.self.id) < String(peerId);
+  }
+
+  ensureAudioContainer() {
+    if (this.audioContainer && document.body.contains(this.audioContainer)) return this.audioContainer;
+    const box = document.createElement('div');
+    box.id = 'remoteAudio';
+    box.hidden = true;
+    document.body.appendChild(box);
+    this.audioContainer = box;
+    return box;
+  }
+
+  _detachAudioEl(el) {
+    if (!el) return;
+    try {
+      el.pause();
+      el.srcObject = null;
+      el.remove();
+    } catch { /* ignore */ }
+  }
+
+  detachAudio(peer) {
+    if (peer.audioEl) { this._detachAudioEl(peer.audioEl); peer.audioEl = null; }
+    if (peer.screenAudioEl) { this._detachAudioEl(peer.screenAudioEl); peer.screenAudioEl = null; }
+    this.refreshAudioBlocked();
+  }
+
+  detachScreenAudio(peer) {
+    if (peer.screenAudioEl) { this._detachAudioEl(peer.screenAudioEl); peer.screenAudioEl = null; }
+    this.refreshAudioBlocked();
+  }
+
+  _attachAudioToEl(peer, kind, stream, track = null) {
+    const container = this.ensureAudioContainer();
+    const isScreen = kind === 'screen';
+    const key = isScreen ? 'screenAudioEl' : 'audioEl';
+    let el = peer[key];
+    if (!el) {
+      el = document.createElement('audio');
+      el.autoplay = true;
+      el.playsInline = true;
+      el.dataset.peerId = peer.id;
+      el.dataset.kind = kind;
+      container.appendChild(el);
+      peer[key] = el;
+    }
+    el.volume = isScreen ? (peer.screenVolume ?? 1) : (peer.volume ?? 1);
+    const incoming = (stream && stream.getAudioTracks ? stream.getAudioTracks() : (track ? [track] : []));
+    let merged = el.srcObject;
+    if (!(merged instanceof MediaStream)) merged = new MediaStream();
+    for (const t of incoming) {
+      if (!t) continue;
+      const exists = merged.getTracks().some((x) => x.id === t.id);
+      if (!exists) merged.addTrack(t);
+      t.onended = () => {
+        try { merged.removeTrack(t); } catch {}
+      };
+    }
+    for (const t of merged.getTracks()) { if (t.readyState === 'ended') { try { merged.removeTrack(t); } catch {} } }
+    if (el.srcObject !== merged) el.srcObject = merged;
+    try {
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => this.refreshAudioBlocked()).catch(() => {
+          this.audioBlocked = true;
+          this.emit('audio', { blocked: true });
+        });
+      } else {
+        this.refreshAudioBlocked();
+      }
+    } catch {
+      this.audioBlocked = true;
+      this.emit('audio', { blocked: true });
+    }
+  }
+
+  attachRemoteAudio(peer, stream, track = null) {
+    this._attachAudioToEl(peer, 'voice', stream, track);
+  }
+
+  attachRemoteScreenAudio(peer, stream, track = null) {
+    this._attachAudioToEl(peer, 'screen', stream, track);
+  }
+
+  attachRemoteVideo(peer, stream, track) {
+    let liveTrack = track && track.kind === 'video' && track.readyState !== 'ended' ? track : null;
+    if (!liveTrack && stream && stream.getVideoTracks) {
+      liveTrack = stream.getVideoTracks().find((t) => t.readyState !== 'ended') || null;
+    }
+    if (!stream && liveTrack) stream = new MediaStream([liveTrack]);
+    peer.videoStream = stream || null;
+    peer.videoTrackId = liveTrack ? liveTrack.id : null;
+    peer.hasVideo = !!(liveTrack && !liveTrack.muted);
+    this.emit('peer-video', { peerId: peer.id, stream: peer.videoStream, hasVideo: peer.hasVideo });
+    this.emitPeers();
+    if (!liveTrack) return;
+    liveTrack.onended = () => {
+      if (peer.videoTrackId !== liveTrack.id) return;
+      peer.videoStream = null;
+      peer.videoTrackId = null;
+      peer.hasVideo = false;
+      this.emit('peer-video', { peerId: peer.id, stream: null, hasVideo: false });
+      this.emitPeers();
+    };
+    liveTrack.onmute = () => {
+      if (peer.videoTrackId !== liveTrack.id) return;
+      peer.hasVideo = false;
+      this.emit('peer-video', { peerId: peer.id, stream: peer.videoStream, hasVideo: false });
+      this.emitPeers();
+    };
+    liveTrack.onunmute = () => {
+      if (peer.videoTrackId !== liveTrack.id || liveTrack.readyState === 'ended') return;
+      peer.hasVideo = true;
+      this.emit('peer-video', { peerId: peer.id, stream: peer.videoStream, hasVideo: true });
+      this.emitPeers();
+    };
+  }
+  detachRemoteVideo(peer) {
+    peer.videoStream = null;
+    peer.videoTrackId = null;
+    peer.hasVideo = false;
+    this.emit('peer-video', { peerId: peer.id, stream: null, hasVideo: false });
+  }
+
+  closePeerPc(peer) {
+    if (peer.restartTimer) {
+      window.clearTimeout(peer.restartTimer);
+      peer.restartTimer = null;
+    }
+    const pc = peer.pc;
+    if (!pc) return;
+    peer.pc = null;
+    pc.onicecandidate = null;
+    pc.ontrack = null;
+    pc.onconnectionstatechange = null;
+    pc.oniceconnectionstatechange = null;
+    try { pc.close(); } catch { /* ignore */ }
+    peer.pendingCandidates = [];
+    peer.conn = 'reconnecting';
+    this.detachAudio(peer);
+    this.detachRemoteVideo(peer);
+  }
+
+  closeAllConnections({ keepPeers = false, removePeers = false } = {}) {
+    for (const peer of [...this.peers.values()]) {
+      this.closePeerPc(peer);
+      this.detachAudio(peer);
+    }
+    if (removePeers) this.peers.clear();
+    else if (keepPeers) {
+      for (const peer of this.peers.values()) peer.conn = 'reconnecting';
+    }
+  }
+
+  _setupTransceivers(pc, { fromRemote = false } = {}) {
+    if (!fromRemote) {
+      try {
+        pc.addTransceiver('audio', { direction: 'sendrecv' });
+        pc.addTransceiver('audio', { direction: 'sendrecv' });
+        pc.addTransceiver('video', { direction: 'sendrecv' });
+      } catch { /* ignore */ }
+    }
+    let voiceTagged = false;
+    let audioIndex = 0;
+    for (const tr of pc.getTransceivers()) {
+      if (fromRemote) {
+        try { tr.direction = 'sendrecv'; } catch { /* ignore */ }
+      }
+      const sender = tr.sender;
+      const receiverKind = tr.receiver && tr.receiver.track && tr.receiver.track.kind;
+      const senderKind = sender && sender.track && sender.track.kind;
+      const kind = senderKind || receiverKind || (tr.mid != null && tr.mid === '2' ? 'video' : '');
+      // Determine role by transceiver order/kind
+      let role = tr.__role || null;
+      if (!role) {
+        if (kind === 'video') role = 'screenVideo';
+        else if (kind === 'audio') {
+          role = audioIndex === 0 ? 'voice' : 'screenAudio';
+          audioIndex += 1;
+        } else {
+          // unknown kind (no track yet) - infer by position among all transceivers
+          // We'll assign later in a second pass; count as audio tentatively by index.
+          role = null;
+        }
+      } else {
+        if (kind === 'audio' || role === 'voice' || role === 'screenAudio') audioIndex += 1;
+      }
+      if (role) {
+        try { tr.__role = role; } catch { /* ignore */ }
+      }
+      if (!sender) continue;
+      if (sender.__voiceAudio) voiceTagged = true;
+      if (role === 'screenVideo' || kind === 'video') {
+        try { sender.__screenVideo = true; tr.__role = 'screenVideo'; } catch { /* ignore */ }
+      } else if (role === 'voice' || (kind === 'audio' && !voiceTagged && !sender.__screenAudio && !sender.__voiceAudio)) {
+        try { sender.__voiceAudio = true; tr.__role = 'voice'; } catch { /* ignore */ }
+        voiceTagged = true;
+      } else if (role === 'screenAudio' || (kind === 'audio' && !sender.__voiceAudio)) {
+        try { sender.__screenAudio = true; tr.__role = 'screenAudio'; } catch { /* ignore */ }
+      }
+    }
+    // Second pass: assign roles for transceivers that had unknown kind (no track yet, common on answerer before SRD completes in some cases)
+    let audioSeen = 0;
+    for (const tr of pc.getTransceivers()) {
+      if (tr.__role) {
+        if (tr.__role === 'voice' || tr.__role === 'screenAudio') audioSeen += 1;
+        continue;
+      }
+      const sender = tr.sender;
+      const receiverKind = tr.receiver && tr.receiver.track && tr.receiver.track.kind;
+      const kind = (sender && sender.track && sender.track.kind) || receiverKind || '';
+      if (kind === 'video') {
+        try { tr.__role = 'screenVideo'; if (sender) sender.__screenVideo = true; } catch {}
+      } else {
+        // assume audio by position
+        const role = audioSeen === 0 ? 'voice' : 'screenAudio';
+        audioSeen += 1;
+        try { tr.__role = role; if (sender) { if (role === 'voice') sender.__voiceAudio = true; else sender.__screenAudio = true; } } catch {}
+      }
+    }
+  }
+
+  _syncTracksToPeer(peer, pc = peer && peer.pc) {
+    if (!peer || !pc) return;
+    const mic = this.localStream && this.localStream.getAudioTracks
+      ? (this.localStream.getAudioTracks().find((t) => t.readyState === 'live') || null)
+      : null;
+    const video = this.screenVideoTrack && this.screenVideoTrack.readyState === 'live' ? this.screenVideoTrack : null;
+    const screenAudio = this.screenAudioTrack && this.screenAudioTrack.readyState === 'live' ? this.screenAudioTrack : null;
+    let transceivers = [];
+    try { transceivers = pc.getTransceivers(); } catch { /* ignore */ }
+    for (const tr of transceivers) {
+      const sender = tr.sender;
+      if (!sender) continue;
+      let track = null;
+      if (sender.__voiceAudio) track = mic;
+      else if (sender.__screenVideo) track = video;
+      else if (sender.__screenAudio) track = screenAudio;
+      else continue;
+      if (sender.track === track) continue;
+      try {
+        const p = sender.replaceTrack(track);
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch { /* ignore */ }
+    }
+  }
+
+  createPC(peer, { keepCandidates = false, answerer = false } = {}) {
+    const queued = keepCandidates ? peer.pendingCandidates.slice() : [];
+    if (peer.pc) this.closePeerPc(peer);
+    if (peer.restartTimer) {
+      window.clearTimeout(peer.restartTimer);
+      peer.restartTimer = null;
+    }
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers });
+    peer.pc = pc;
+    peer.conn = 'new';
+    peer.pendingCandidates = queued;
+    if (!keepCandidates) {
+      this.detachAudio(peer);
+      this.detachRemoteVideo(peer);
+    }
+    if (!answerer) {
+      this._setupTransceivers(pc);
+      this._syncTracksToPeer(peer, pc);
+    }
+    pc.onicecandidate = (ev) => {
+      if (peer.pc !== pc) return;
+      if (ev.candidate) {
+        this.sendSignal(peer.id, { type: 'candidate', candidate: ev.candidate.toJSON() });
+      }
+    };
+    pc.ontrack = (ev) => {
+      if (peer.pc !== pc) return;
+      const track = ev.track;
+      const stream = (ev.streams && ev.streams[0]) || new MediaStream([track]);
+      if (track && track.kind === 'video') {
+        this.attachRemoteVideo(peer, stream, track);
+      } else {
+        // classify audio: voice vs screen-audio
+        let role = ev.transceiver && ev.transceiver.__role;
+        if (!role) {
+          // infer by audio transceiver order
+          try {
+            const audios = pc.getTransceivers().filter((t) => {
+              const k = (t.receiver && t.receiver.track && t.receiver.track.kind) || (t.sender && t.sender.track && t.sender.track.kind) || '';
+              return k === 'audio' || (!k && t !== ev.transceiver && (t.__role === 'voice' || t.__role === 'screenAudio'));
+            });
+            // fallback: count audio transceivers in order
+            const all = pc.getTransceivers();
+            let audioPos = 0;
+            let foundPos = -1;
+            for (const t of all) {
+              const k = (t.receiver && t.receiver.track && t.receiver.track.kind) || (t.sender && t.sender.track && t.sender.track.kind) || t.__role || '';
+              const isAudio = k === 'audio' || k === 'voice' || k === 'screenAudio' || (k !== 'video' && k !== 'screenVideo');
+              if (!isAudio) continue;
+              if (t === ev.transceiver) { foundPos = audioPos; break; }
+              audioPos += 1;
+            }
+            role = foundPos >= 1 ? 'screenAudio' : 'voice';
+          } catch { role = 'voice'; }
+          try { if (ev.transceiver) ev.transceiver.__role = role; } catch {}
+        }
+        if (role === 'screenAudio') this.attachRemoteScreenAudio(peer, stream, track);
+        else this.attachRemoteAudio(peer, stream, track);
+      }
+      if (peer.conn === 'new') {
+        peer.conn = pc.connectionState;
+        this.emitPeers();
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      if (peer.pc !== pc) return;
+      peer.conn = pc.connectionState;
+      this.emitPeers();
+      if (pc.connectionState === 'failed') {
+        if (this.isInitiator(peer.id)) this.scheduleRestart(peer, pc);
+      }
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (peer.pc !== pc) return;
+      if (pc.iceConnectionState === 'failed' && this.isInitiator(peer.id)) this.scheduleRestart(peer, pc);
+    };
+    return pc;
+  }
+  scheduleRestart(peer, pc) {
+    if (peer.pc !== pc || peer.restartTimer) return;
+    peer.restartTimer = window.setTimeout(() => {
+      peer.restartTimer = null;
+      if (this.stopped || peer.pc !== pc) return;
+      const st = pc.connectionState;
+      if (st !== 'failed' && st !== 'disconnected') return;
+      if (!this.isInitiator(peer.id)) return;
+      this.startOffer(peer);
+    }, 1500);
+  }
+
+  async startOffer(peer) {
+    if (this.stopped || this.terminal) return;
+    if (!this.peers.has(peer.id)) return;
+    let pc;
+    try {
+      pc = this.createPC(peer);
+    } catch (err) {
+      peer.conn = 'failed';
+      this.emitPeers();
+      this.scheduleRestart(peer, null);
+      return;
+    }
+    this.emitPeers();
+    try {
+      const offer = await pc.createOffer();
+      if (peer.pc !== pc) return;
+      await pc.setLocalDescription(offer);
+      if (peer.pc !== pc) return;
+      if (!pc.localDescription || !pc.localDescription.sdp) return;
+      this.sendSignal(peer.id, { type: 'offer', sdp: pc.localDescription.sdp });
+    } catch {
+      if (peer.pc === pc) {
+        peer.conn = 'failed';
+        this.emitPeers();
+        this.scheduleRestart(peer, pc);
+      }
+    }
+  }
+
+  handleSignal(from, data) {
+    const peer = this.peers.get(from);
+    if (!peer) return;
+    const run = async () => {
+      if (this.stopped || this.peers.get(from) !== peer) return;
+      if (data.type === 'offer' && typeof data.sdp === 'string') {
+        await this.handleRemoteOffer(peer, data.sdp);
+      } else if (data.type === 'answer' && typeof data.sdp === 'string') {
+        await this.handleRemoteAnswer(peer, data.sdp);
+      } else if (data.type === 'candidate' && data.candidate && typeof data.candidate.candidate === 'string') {
+        await this.handleRemoteCandidate(peer, data.candidate);
+      }
+    };
+    peer.signalChain = peer.signalChain.then(run).catch(() => {});
+  }
+
+  async handleRemoteOffer(peer, sdp) {
+    let pc;
+    try {
+      pc = this.createPC(peer, { keepCandidates: true, answerer: true });
+      await pc.setRemoteDescription({ type: 'offer', sdp });
+      if (peer.pc !== pc) return;
+      this._setupTransceivers(pc, { fromRemote: true });
+      this._syncTracksToPeer(peer, pc);
+      await this.flushCandidates(peer, pc);
+      if (peer.pc !== pc) return;
+      const answer = await pc.createAnswer();
+      if (peer.pc !== pc) return;
+      await pc.setLocalDescription(answer);
+      if (peer.pc !== pc) return;
+      if (pc.localDescription && pc.localDescription.sdp) {
+        this.sendSignal(peer.id, { type: 'answer', sdp: pc.localDescription.sdp });
+      }
+      this.emitPeers();
+    } catch {
+      if (peer.pc === pc) {
+        peer.conn = 'failed';
+        this.emitPeers();
+      }
+    }
+  }
+
+  async handleRemoteAnswer(peer, sdp) {
+    const pc = peer.pc;
+    if (!pc) return;
+    if (pc.signalingState !== 'have-local-offer') return;
+    try {
+      await pc.setRemoteDescription({ type: 'answer', sdp });
+      if (peer.pc !== pc) return;
+      await this.flushCandidates(peer, pc);
+      this.emitPeers();
+    } catch {
+      if (peer.pc === pc) {
+        peer.conn = 'failed';
+        this.emitPeers();
+        if (this.isInitiator(peer.id)) this.scheduleRestart(peer, pc);
+      }
+    }
+  }
+
+  async handleRemoteCandidate(peer, cand) {
+    const pc = peer.pc;
+    const candidate = {
+      candidate: cand.candidate,
+      sdpMid: cand.sdpMid ?? null,
+      sdpMLineIndex: cand.sdpMLineIndex ?? null,
+      usernameFragment: cand.usernameFragment ?? null,
+    };
+    if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+      try { await pc.addIceCandidate(candidate); } catch { /* stale or late candidate */ }
+    } else {
+      peer.pendingCandidates.push(candidate);
+    }
+  }
+
+  async flushCandidates(peer, pc) {
+    if (!peer.pendingCandidates.length) return;
+    const list = peer.pendingCandidates.splice(0);
+    for (const c of list) {
+      if (peer.pc !== pc) return;
+      try { await pc.addIceCandidate(c); } catch { /* ignore stale candidate */ }
+    }
+  }
+
+  /* ------------------------------ screen share ------------------------------ */
+
+  _loadScreenPrefs() {
+    const defs = { quality: 'auto', fps: 'auto', audio: false, preview: true, autoAdapt: true };
+    try {
+      const raw = localStorage.getItem('sozvon.screenPrefs');
+      if (!raw) return defs;
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') {
+        if (['auto','2160','1440','1080','720','480'].includes(String(p.quality))) defs.quality = String(p.quality);
+        if (['auto','60','30','15','5'].includes(String(p.fps))) defs.fps = String(p.fps);
+        if (typeof p.audio === 'boolean') defs.audio = p.audio;
+        if (typeof p.preview === 'boolean') defs.preview = p.preview;
+        if (typeof p.autoAdapt === 'boolean') defs.autoAdapt = p.autoAdapt;
+      }
+    } catch { /* ignore */ }
+    return defs;
+  }
+
+  _saveScreenPrefs() {
+    try { localStorage.setItem('sozvon.screenPrefs', JSON.stringify(this.screenPrefs)); } catch { /* ignore */ }
+  }
+
+  setScreenPrefs(patch = {}) {
+    const next = { ...this.screenPrefs };
+    if (patch.quality && ['auto','2160','1440','1080','720','480'].includes(String(patch.quality))) next.quality = String(patch.quality);
+    if (patch.fps && ['auto','60','30','15','5'].includes(String(patch.fps))) next.fps = String(patch.fps);
+    if (typeof patch.audio === 'boolean') next.audio = patch.audio;
+    if (typeof patch.preview === 'boolean') next.preview = patch.preview;
+    if (typeof patch.autoAdapt === 'boolean') next.autoAdapt = patch.autoAdapt;
+    this.screenPrefs = next;
+    this.screenAudioWanted = !!next.audio;
+    this._saveScreenPrefs();
+    this.emitScreen();
+    return this.screenPrefs;
+  }
+
+  getScreenState() {
+    const v = this.screenVideoTrack;
+    const s = v && v.getSettings ? v.getSettings() : {};
+    return {
+      sharing: this.screenSharing,
+      audioEnabled: this.screenAudioEnabled,
+      audioWanted: !!this.screenAudioWanted,
+      hasVideo: !!(v && v.readyState === 'live'),
+      error: this.screenError || '',
+      requesting: !!this.screenRequest,
+      prefs: { ...this.screenPrefs },
+      actual: {
+        width: s.width || 0,
+        height: s.height || 0,
+        frameRate: s.frameRate ? Math.round(s.frameRate) : 0,
+      },
+    };
+  }
+
+  emitScreen() {
+    this.emit('screen', this.getScreenState());
+    this.emitLocal();
+    if (this.inCall) this.sendState();
+  }
+
+  _buildScreenConstraints(overrides = {}) {
+    const prefs = { ...this.screenPrefs, ...(overrides || {}) };
+    const video = {};
+    const fps = prefs.fps === 'auto' ? null : Number(prefs.fps);
+    if (fps && Number.isFinite(fps)) {
+      video.frameRate = { ideal: fps, max: fps };
+    } else {
+      video.frameRate = { ideal: 30, max: 30 };
+    }
+    const q = prefs.quality;
+    if (q === '2160') { video.width = { ideal: 3840 }; video.height = { ideal: 2160 }; }
+    else if (q === '1440') { video.width = { ideal: 2560 }; video.height = { ideal: 1440 }; }
+    else if (q === '1080') { video.width = { ideal: 1920 }; video.height = { ideal: 1080 }; }
+    else if (q === '720') { video.width = { ideal: 1280 }; video.height = { ideal: 720 }; }
+    else if (q === '480') { video.width = { ideal: 854 }; video.height = { ideal: 480 }; }
+    // auto: let browser decide
+    const withAudio = typeof overrides.withAudio === 'boolean' ? overrides.withAudio : !!prefs.audio;
+    return { video, audio: !!withAudio, withAudio: !!withAudio };
+  }
+
+  async startScreenShare(opts = {}) {
+    if (this.stopped || this.screenRequest) return false;
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+      this.screenError = 'Трансляция экрана не поддерживается в этом браузере.';
+      this.emitScreen();
+      return false;
+    }
+    const { video, audio, withAudio } = this._buildScreenConstraints(opts);
+    this.screenError = '';
+    this.screenRequest = (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video, audio });
+        if (this.stopped) {
+          for (const t of stream.getTracks()) try { t.stop(); } catch { /* ignore */ }
+          return false;
+        }
+        this._applyScreenStream(stream, !!withAudio);
+        return true;
+      } catch (err) {
+        console.warn('[screen-share] failed', err?.name, err?.message || err);
+        if (err && err.name === 'NotAllowedError') {
+          this.screenError = 'Доступ к экрану отклонён. Разрешите показ экрана в браузере и попробуйте снова.';
+        } else if (err && err.name === 'AbortError') {
+          this.screenError = 'Показ экрана отменён.';
+        } else if (err && err.name === 'NotFoundError') {
+          this.screenError = 'Не найден источник экрана для трансляции.';
+        } else if (err && err.name === 'NotReadableError') {
+          this.screenError = 'Не удалось получить доступ к экрану. Возможно, он занят другим приложением.';
+        } else if (err && err.name === 'SecurityError') {
+          this.screenError = 'Браузер заблокировал доступ к экрану (политика безопасности).';
+        } else if (err && err.name === 'OverconstrainedError') {
+          this.screenError = 'Браузер не поддерживает выбранные параметры экрана. Попробуйте «Авто».';
+        } else {
+          this.screenError = 'Не удалось запустить трансляцию экрана.';
+        }
+        this.emitScreen();
+        return false;
+      } finally {
+        this.screenRequest = null;
+        this.emitScreen();
+      }
+    })();
+    this.emitScreen();
+    return this.screenRequest;
+  }
+
+  _applyScreenStream(stream, withAudio) {
+    this.stopScreenShare({ silent: true, keepError: true });
+    this.localScreenStream = stream;
+    this.screenVideoTrack = stream.getVideoTracks()[0] || null;
+    this.screenAudioTrack = withAudio ? (stream.getAudioTracks()[0] || null) : null;
+    this.screenSharing = !!this.screenVideoTrack;
+    this.screenAudioEnabled = !!(this.screenSharing && this.screenAudioTrack);
+    const vt = this.screenVideoTrack;
+    if (vt) {
+      vt.onended = () => {
+        if (this.screenVideoTrack === vt && vt.readyState === 'ended') this.stopScreenShare();
+      };
+    }
+    const at = this.screenAudioTrack;
+    if (at) {
+      at.onended = () => {
+        if (this.screenAudioTrack !== at) return;
+        this.screenAudioTrack = null;
+        this.screenAudioEnabled = false;
+        this._syncScreenTracksToPeers();
+        this.emitScreen();
+      };
+    }
+    this._syncScreenTracksToPeers();
+    this.emitScreen();
+  }
+
+  async toggleScreenShare(opts = {}) {
+    if (this.screenSharing) {
+      this.stopScreenShare();
+      return false;
+    }
+    const withAudio = typeof opts.withAudio === 'boolean' ? opts.withAudio : !!this.screenPrefs.audio;
+    return this.startScreenShare({ ...opts, withAudio });
+  }
+
+  stopScreenShare({ silent = false, keepError = false } = {}) {
+    const had = this.screenSharing || !!this.localScreenStream || !!this.screenVideoTrack || !!this.screenAudioTrack;
+    if (this.localScreenStream) {
+      for (const t of this.localScreenStream.getTracks()) {
+        try { t.onended = null; t.stop(); } catch { /* ignore */ }
+      }
+    }
+    this.localScreenStream = null;
+    this.screenVideoTrack = null;
+    this.screenAudioTrack = null;
+    this.screenSharing = false;
+    this.screenAudioEnabled = false;
+    if (!keepError) this.screenError = '';
+    if (had) this._syncScreenTracksToPeers();
+    if (!silent) this.emitScreen();
+  }
+
+  async setScreenAudioEnabled(enabled) {
+    const want = !!enabled;
+    this.screenAudioWanted = want;
+    this.screenPrefs.audio = want;
+    this._saveScreenPrefs();
+    if (this.stopped) return false;
+    if (!this.screenSharing) {
+      this.screenAudioEnabled = false;
+      this.emitScreen();
+      return false;
+    }
+    if (want && !this.screenAudioTrack) {
+      // Browser limitation: to add screen audio we must obtain a fresh capture with audio.
+      const ok = await this.startScreenShare({ withAudio: true });
+      if (!ok) return false;
+      return !!(this.screenSharing && this.screenAudioTrack && this.screenAudioTrack.readyState === 'live');
+    }
+    if (want) {
+      this.screenAudioEnabled = !!(this.screenAudioTrack && this.screenAudioTrack.readyState === 'live');
+      this._syncScreenTracksToPeers();
+      this.emitScreen();
+      return this.screenAudioEnabled;
+    }
+    if (this.screenAudioTrack) {
+      const track = this.screenAudioTrack;
+      this.screenAudioTrack = null;
+      try { track.onended = null; track.stop(); } catch { /* ignore */ }
+    }
+    this.screenAudioEnabled = false;
+    this._syncScreenTracksToPeers();
+    this.emitScreen();
+    return false;
+  }
+
+  _syncScreenTracksToPeers() {
+    for (const peer of this.peers.values()) {
+      if (peer && peer.pc) this._syncTracksToPeer(peer, peer.pc);
+    }
+  }
+
+  /* ------------------------------ network stats ------------------------------ */
+
+  async getNetworkStats() {
+    const pcs = [];
+    for (const peer of this.peers.values()) {
+      if (peer && peer.pc) pcs.push(peer.pc);
+    }
+    if (!pcs.length) return { rttMs: null, jitterMs: null, lossPct: null, inKbps: null, outKbps: null, packetsLost: 0, packetsReceived: 0, quality: this.wsOpen ? 'waiting' : 'offline', peers: 0 };
+
+    let rttMs = null;
+    let jitterMs = null;
+    let packetsLost = 0;
+    let packetsReceived = 0;
+    let bytesReceived = 0;
+    let bytesSent = 0;
+    for (const pc of pcs) {
+      try {
+        const stats = await pc.getStats();
+        stats.forEach((report) => {
+          if (report.type === 'candidate-pair' && (report.nominated || report.selected || report.state === 'succeeded')) {
+            const rtt = typeof report.currentRoundTripTime === 'number'
+              ? report.currentRoundTripTime
+              : (typeof report.totalRoundTripTime === 'number' && report.responsesReceived
+                ? report.totalRoundTripTime / report.responsesReceived
+                : null);
+            if (typeof rtt === 'number' && Number.isFinite(rtt)) {
+              const ms = Math.round(rtt * 1000);
+              rttMs = rttMs == null ? ms : Math.max(rttMs, ms);
+            }
+          }
+          if (report.type === 'inbound-rtp' && !report.isRemote) {
+            if (typeof report.packetsLost === 'number') packetsLost += Math.max(0, report.packetsLost);
+            if (typeof report.packetsReceived === 'number') packetsReceived += Math.max(0, report.packetsReceived);
+            if (typeof report.jitter === 'number' && Number.isFinite(report.jitter)) {
+              const ms = Math.round(report.jitter * 1000);
+              jitterMs = jitterMs == null ? ms : Math.max(jitterMs, ms);
+            }
+            if (typeof report.bytesReceived === 'number') bytesReceived += Math.max(0, report.bytesReceived);
+          }
+          if (report.type === 'outbound-rtp' && !report.isRemote) {
+            if (typeof report.bytesSent === 'number') bytesSent += Math.max(0, report.bytesSent);
+          }
+        });
+      } catch { /* ignore */ }
+    }
+
+    const now = Date.now();
+    let inKbps = null;
+    let outKbps = null;
+    const prev = this._netPrev;
+    if (prev && now > prev.ts) {
+      const dt = (now - prev.ts) / 1000;
+      if (bytesReceived >= prev.bytesReceived) inKbps = Math.round(((bytesReceived - prev.bytesReceived) * 8) / dt / 1000);
+      if (bytesSent >= prev.bytesSent) outKbps = Math.round(((bytesSent - prev.bytesSent) * 8) / dt / 1000);
+    }
+    this._netPrev = { ts: now, bytesReceived, bytesSent };
+
+    const total = packetsLost + packetsReceived;
+    const lossPct = total > 0 ? (packetsLost / total) * 100 : null;
+    let quality = 'good';
+    if (!this.wsOpen) quality = 'offline';
+    else if (rttMs == null) quality = this.inCall ? 'connecting' : 'waiting';
+    else if (rttMs > 450 || (lossPct != null && lossPct > 8) || (jitterMs != null && jitterMs > 120)) quality = 'poor';
+    else if (rttMs > 220 || (lossPct != null && lossPct > 3) || (jitterMs != null && jitterMs > 50)) quality = 'ok';
+
+    return { rttMs, jitterMs, lossPct: lossPct == null ? null : Math.round(lossPct * 10) / 10, inKbps, outKbps, packetsLost, packetsReceived, quality, peers: pcs.length };
+  }
+
+  /* ------------------------------ local media ------------------------------ */
+
+  describeMicError(err) {
+    const name = err && err.name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      return 'Доступ к микрофону запрещён. Разрешите его в настройках браузера или слушайте комнату в режиме наблюдателя.';
+    }
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+      return 'Микрофон не найден. Подключите его или слушайте комнату в режиме наблюдателя.';
+    }
+    if (name === 'NotReadableError' || name === 'AbortError') {
+      return 'Микрофон занят другим приложением. Освободите его и попробуйте снова.';
+    }
+    return 'Не удалось включить микрофон. Слушайте комнату в режиме наблюдателя или попробуйте снова.';
+  }
+
+  setupSpeakingDetector(stream) {
+    this.teardownSpeakingDetector();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.35;
+      source.connect(analyser);
+      this.audioCtx = ctx;
+      this.analyser = analyser;
+      this.speakBuf = new Uint8Array(analyser.fftSize);
+      this.speakTimer = window.setInterval(() => this.detectSpeaking(), 250);
+    } catch {
+      this.teardownSpeakingDetector();
+    }
+  }
+
+  detectSpeaking() {
+    if (!this.analyser || this.self.muted || !this.localStream) return;
+    try {
+      this.analyser.getByteTimeDomainData(this.speakBuf);
+      let sum = 0;
+      for (let i = 0; i < this.speakBuf.length; i += 1) {
+        const v = (this.speakBuf[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / this.speakBuf.length);
+      const speaking = rms > 0.035;
+      if (speaking !== this.self.speaking) {
+        this.self.speaking = speaking;
+        this.emitLocal();
+        this.emitPeers();
+        this.sendState();
+      }
+    } catch { /* ignore */ }
+  }
+
+  teardownSpeakingDetector() {
+    if (this.speakTimer) {
+      window.clearInterval(this.speakTimer);
+      this.speakTimer = null;
+    }
+    this.analyser = null;
+    this.speakBuf = null;
+    if (this.audioCtx) {
+      try { this.audioCtx.close(); } catch { /* ignore */ }
+      this.audioCtx = null;
+    }
+  }
+
+  teardownLocalMedia() {
+    this.teardownSpeakingDetector();
+    if (this.localStream) {
+      for (const t of this.localStream.getTracks()) {
+        try { t.onended = null; t.stop(); } catch { /* ignore */ }
+      }
+      this.localStream = null;
+    }
+    if (this.localScreenStream) {
+      for (const t of this.localScreenStream.getTracks()) {
+        try { t.onended = null; t.stop(); } catch { /* ignore */ }
+      }
+      this.localScreenStream = null;
+    }
+    this.screenVideoTrack = null;
+    this.screenAudioTrack = null;
+    this.screenSharing = false;
+    this.screenAudioEnabled = false;
+    this.hasMic = false;
+  }
+}

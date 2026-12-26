@@ -1,0 +1,856 @@
+import {
+  $,
+  BASE,
+  announce,
+  bindNetworkBanner,
+  initMotion, initSeasonalDecor,
+  colorIndex,
+  decryptChat,
+  encryptChat,
+  getAvatar,
+  getChatKeyFromLocation,
+  h,
+  icon,
+  importChatKey,
+  initials,
+  playNotifySound,
+  isE2EPayload,
+  recallChatKey,
+  rememberChatKey,
+  getProfile,
+  setProfile,
+  setStatus,
+  toast,
+} from './shared.js';
+import { CallEngine } from './call-engine.js';
+import { FileShare } from './file-share.js';
+import { TileBoard } from './tiles.js';
+import { MicControls } from './controls.js';
+import { bindTyping, createQualityWatchdog, renderChatHistory, showTypingNote } from './chat-extras.js';
+
+const entryView = $('#entryView');
+const waitingView = $('#waitingView');
+const callView = $('#callView');
+const callTopbar = $('#callTopbar');
+const connPill = $('#connPill');
+const connBanner = $('#connBanner');
+const joinForm = $('#joinForm');
+const nameInput = $('#nameInput');
+const joinError = $('#joinError');
+const joinSubmit = $('#joinSubmit');
+const waitingAvatar = $('#waitingAvatar');
+const waitingName = $('#waitingName');
+const waitingStatus = $('#waitingStatus');
+const waitingError = $('#waitingError');
+const cancelJoinBtn = $('#cancelJoinBtn');
+const hostPresence = $('#hostPresence');
+const audioBanner = $('#audioBanner');
+const enableSoundBtn = $('#enableSoundBtn');
+const leaveBtn = $('#leaveBtn');
+const endedView = $('#endedView');
+const endedIcon = $('#endedIcon');
+const endedEyebrow = $('#endedEyebrow');
+const endedTitle = $('#endedTitle');
+const endedText = $('#endedText');
+const endedRetryBtn = $('#endedRetryBtn');
+const chatLog = $('#chatLog');
+const chatEmpty = $('#chatEmpty');
+const chatCount = $('#chatCount');
+const chatForm = $('#chatForm');
+const chatInput = $('#chatInput');
+const chatE2E = $('#chatE2E');
+
+const screenShareBtn = $('#screenShareBtn');
+const screenShareLabel = $('#screenShareLabel');
+const screenSettingsBtn = $('#screenSettingsBtn');
+const screenSettingsPanel = $('#screenSettingsPanel');
+const screenQualitySel = $('#screenQuality');
+const screenFpsSel = $('#screenFps');
+const screenAudioToggle = $('#screenAudioToggle');
+const autoAdaptToggle = $('#autoAdaptToggle');
+const typingNote = $('#typingNote');
+const screenPreviewToggle = $('#screenPreviewToggle');
+const screenPreviewFloat = $('#screenPreviewFloat');
+const screenPreviewVideo = $('#screenPreviewVideo');
+let previewExpanded = false;
+const screenStatusEl = $('#screenStatus');
+const screenErrorEl = $('#screenError');
+let screenAudioWanted = localStorage.getItem('sozvon.screenAudioWanted') === '1';
+
+function applyScreenPrefsToUI(prefs = {}) {
+  if (screenQualitySel && prefs.quality) screenQualitySel.value = prefs.quality;
+  if (screenFpsSel && prefs.fps) screenFpsSel.value = prefs.fps;
+  if (screenAudioToggle) screenAudioToggle.checked = !!prefs.audio;
+  if (screenPreviewToggle) screenPreviewToggle.checked = !!prefs.preview;
+  if (autoAdaptToggle) autoAdaptToggle.checked = prefs.autoAdapt !== false;
+}
+function readScreenPrefsFromUI() {
+  return {
+    quality: screenQualitySel ? screenQualitySel.value : 'auto',
+    fps: screenFpsSel ? screenFpsSel.value : 'auto',
+    audio: !!(screenAudioToggle && screenAudioToggle.checked),
+    preview: !!(screenPreviewToggle && screenPreviewToggle.checked),
+    autoAdapt: autoAdaptToggle ? autoAdaptToggle.checked : true,
+  };
+}
+function isPreviewFullscreen() {
+  const fs = document.fullscreenElement || document.webkitFullscreenElement;
+  return !!screenPreviewFloat && fs === screenPreviewFloat;
+}
+
+async function togglePreviewFullscreen() {
+  if (!screenPreviewFloat || !engine?.screenSharing) return;
+  if (isPreviewFullscreen()) {
+    try { await (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document); } catch { /* ignore */ }
+    return;
+  }
+  if (!engine.screenPrefs.preview) {
+    if (screenPreviewToggle) screenPreviewToggle.checked = true;
+    engine.setScreenPrefs({ preview: true });
+  }
+  updateScreenPreview();
+  const req = screenPreviewFloat.requestFullscreen || screenPreviewFloat.webkitRequestFullscreen;
+  if (req) {
+    try {
+      const p = req.call(screenPreviewFloat);
+      if (p && typeof p.then === 'function') await p;
+      return;
+    } catch { /* fall back to enlarged overlay */ }
+  }
+  previewExpanded = !previewExpanded;
+  updateScreenPreview();
+}
+
+function updateScreenPreview() {
+  if (!screenPreviewFloat || !screenPreviewVideo) return;
+  const want = !!(engine && engine.screenPrefs && engine.screenPrefs.preview && engine.screenSharing && engine.localScreenStream);
+  if (!want) previewExpanded = false;
+  screenPreviewFloat.hidden = !want;
+  const fs = isPreviewFullscreen();
+  screenPreviewFloat.classList.toggle('screen-preview-float--big', want && previewExpanded && !fs);
+  const label = screenPreviewFloat.querySelector('.screen-preview-float__label');
+  if (label) label.textContent = fs ? 'Ваш экран · полный экран (ESC — выйти)' : 'Ваш экран · нажмите для полного экрана';
+  if (want) {
+    if (screenPreviewVideo.srcObject !== engine.localScreenStream) screenPreviewVideo.srcObject = engine.localScreenStream;
+    const p = screenPreviewVideo.play?.();
+    if (p && p.catch) p.catch(() => {});
+  } else if (screenPreviewVideo.srcObject) {
+    screenPreviewVideo.srcObject = null;
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  previewExpanded = isPreviewFullscreen();
+  updateScreenPreview();
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  previewExpanded = isPreviewFullscreen();
+  updateScreenPreview();
+});
+
+function renderScreenState(st = {}) {
+  const sharing = !!st.sharing;
+  const requesting = !!st.requesting;
+  const prefs = st.prefs || {};
+  const actual = st.actual || {};
+  screenAudioWanted = typeof prefs.audio === 'boolean' ? prefs.audio : screenAudioWanted;
+  if (screenShareBtn) {
+    screenShareBtn.classList.toggle('is-active', sharing);
+    screenShareBtn.setAttribute('aria-pressed', String(sharing));
+    screenShareBtn.disabled = requesting;
+    if (requesting) screenShareBtn.setAttribute('aria-busy', 'true');
+    else screenShareBtn.removeAttribute('aria-busy');
+    screenShareBtn.title = requesting ? 'Выбор экрана…' : sharing ? 'Остановить трансляцию экрана' : 'Показать экран';
+  }
+  if (screenShareLabel) screenShareLabel.textContent = requesting ? 'Выбор экрана…' : sharing ? 'Остановить экран' : 'Показать экран';
+  if (screenAudioToggle) screenAudioToggle.checked = sharing ? !!st.audioEnabled : !!(prefs.audio ?? screenAudioWanted);
+  if (screenQualitySel && prefs.quality && document.activeElement !== screenQualitySel) screenQualitySel.value = prefs.quality;
+  if (screenFpsSel && prefs.fps && document.activeElement !== screenFpsSel) screenFpsSel.value = prefs.fps;
+  if (screenPreviewToggle && typeof prefs.preview === 'boolean' && document.activeElement !== screenPreviewToggle) screenPreviewToggle.checked = !!prefs.preview;
+  updateScreenPreview();
+  if (screenStatusEl) {
+    if (requesting) {
+      screenStatusEl.textContent = 'Выберите окно или экран для трансляции…';
+      screenStatusEl.dataset.state = 'pending';
+    } else if (sharing) {
+      const parts = ['Экран транслируется'];
+      if (actual.width && actual.height) parts.push(`${actual.width}×${actual.height}`);
+      if (actual.frameRate) parts.push(`${actual.frameRate} fps`);
+      parts.push(st.audioEnabled ? 'со звуком системы' : 'без звука системы');
+      screenStatusEl.textContent = parts.join(' · ');
+      screenStatusEl.dataset.state = 'live';
+    } else {
+      screenStatusEl.textContent = 'Экран не транслируется. Нажмите «Показать экран», чтобы начать.';
+      screenStatusEl.dataset.state = 'idle';
+    }
+  }
+  if (screenErrorEl) {
+    const msg = st.error || '';
+    screenErrorEl.textContent = msg;
+    screenErrorEl.hidden = !msg;
+  }
+}
+
+let token = null;
+let engine = null;
+const chatTyping = bindTyping({ getEngine: () => engine, chatInput, chatForm });
+const qualityWatchdog = createQualityWatchdog({ getEngine: () => engine, toastFn: toast });
+let fileShare = null;
+
+let netStatsTimer = null;
+function qualityLabel(q) {
+  if (q === 'good') return 'хорошая';
+  if (q === 'ok') return 'средняя';
+  if (q === 'poor') return 'слабая';
+  if (q === 'offline') return 'нет сети';
+  if (q === 'connecting') return 'подключение…';
+  return 'ожидание';
+}
+function renderNetQuality(stats) {
+  const pill = document.querySelector('#netQuality');
+  const text = document.querySelector('#netQualityText');
+  if (!pill || !text) return;
+  const q = (stats && stats.quality) || 'waiting';
+  pill.dataset.quality = q;
+  const rttMs = stats && typeof stats.rttMs === 'number' && Number.isFinite(stats.rttMs) ? stats.rttMs : 0;
+  const rtt = `${rttMs} мс`;
+  const label = qualityLabel(q);
+  text.textContent = (q === 'offline' || q === 'waiting' || q === 'connecting')
+    ? `связь: ${label}`
+    : `пинг ${rtt} · ${label}`;
+  pill.title = `Задержка ~${rttMs} мс, качество: ${label}`;
+}
+async function pollNetQuality() {
+  if (!engine || typeof engine.getNetworkStats !== 'function') return;
+  try {
+    const stats = await engine.getNetworkStats();
+    renderNetQuality(stats);
+    const adapted = qualityWatchdog.sample(stats);
+    if (adapted) {
+      if (screenQualitySel) screenQualitySel.value = adapted.quality;
+      if (screenFpsSel) screenFpsSel.value = adapted.fps;
+    }
+  } catch { /* ignore */ }
+}
+function startNetStats() {
+  stopNetStats();
+  pollNetQuality();
+  netStatsTimer = setInterval(pollNetQuality, 2500);
+}
+function stopNetStats() {
+  if (netStatsTimer) { clearInterval(netStatsTimer); netStatsTimer = null; }
+}
+
+let tiles = null;
+let controls = null;
+let inCall = false;
+let chatTotal = 0;
+let chatKey = null;
+let chatKeyRaw = '';
+
+const CONN_COPY = {
+  online: { tone: 'live', label: 'На связи', banner: false },
+  connecting: { tone: 'connecting', label: 'Подключение…', banner: false },
+  reconnecting: { tone: 'warn', label: 'Переподключение…', banner: true },
+  closed: { tone: 'offline', label: 'Отключено', banner: false },
+};
+
+const DECLINED_COPY = {
+  invalid_link: {
+    title: 'Ссылка недействительна',
+    text: 'Проверьте ссылку или попросите у Zisvit новую.',
+    retry: false,
+    icon: 'link',
+  },
+  full: {
+    title: 'Комната заполнена',
+    text: 'В комнате уже максимальное количество участников.',
+    retry: false,
+    icon: 'users',
+  },
+  busy: {
+    title: 'Комната занята',
+    text: 'Сейчас в комнате идёт другой вход. Попробуйте позже.',
+    retry: false,
+    icon: 'clock',
+  },
+  declined_by_host: {
+    title: 'Zisvit отклонил заявку',
+    text: 'Zisvit отклонил заявку. Можно попробовать ещё раз.',
+    retry: true,
+    icon: 'x',
+  },
+  timeout: {
+    title: 'Zisvit не ответил',
+    text: 'Заявка истекла. Можно попробовать снова.',
+    retry: true,
+    icon: 'clock',
+  },
+  room_closed: {
+    title: 'Комната закрыта',
+    text: 'Zisvit уже закрыл комнату.',
+    retry: false,
+    icon: 'lock',
+  },
+};
+
+const ENDED_COPY = {
+  kicked: {
+    eyebrow: 'Доступ закрыт',
+    title: 'Вас исключили из звонка',
+    text: 'Zisvit исключил вас из звонка.',
+    retry: true,
+    retryLabel: 'Вернуться ко входу',
+    icon: 'userMinus',
+  },
+  host_ended: {
+    title: 'Zisvit завершил звонок',
+    text: 'Звонок завершён Zisvit.',
+    retry: false,
+    icon: 'phoneOff',
+  },
+  host_timeout: {
+    title: 'Zisvit отключился',
+    text: 'Zisvit отключился, комната закрыта.',
+    retry: false,
+    icon: 'clock',
+  },
+  closed: {
+    title: 'Комната закрыта',
+    text: 'Комната больше недоступна.',
+    retry: false,
+    icon: 'lock',
+  },
+  resume_expired: {
+    title: 'Сессия истекла',
+    text: 'Соединение прервалось, войдите в комнату снова.',
+    retry: true,
+    icon: 'clock',
+  },
+  network: {
+    title: 'Соединение потеряно',
+    text: 'Не удалось восстановить соединение с сервером. Проверьте интернет и попробуйте снова.',
+    retry: true,
+    icon: 'activity',
+  },
+};
+
+function parseToken() {
+  const pathname = location.pathname;
+  let path = pathname;
+  if (BASE && (path === BASE || path.startsWith(`${BASE}/`))) {
+    path = path.slice(BASE.length);
+  }
+  if (!path.startsWith('/')) path = `/${path}`;
+  const match = path.match(/^\/j\/([A-Za-z0-9_-]{16,200})$/);
+  return match ? match[1] : null;
+}
+
+function setJoinError(message) {
+  joinError.textContent = message || '';
+  joinError.hidden = !message;
+}
+
+function setWaitingError(message) {
+  waitingError.textContent = message || '';
+  waitingError.hidden = !message;
+}
+
+function showEntry({ clearError = true } = {}) {
+  inCall = false;
+  entryView.hidden = false;
+  waitingView.hidden = true;
+  callView.hidden = true;
+  callTopbar.hidden = true;
+  endedView.hidden = true;
+  connBanner.hidden = true;
+  audioBanner.hidden = true;
+  if (clearError) setJoinError('');
+  setWaitingError('');
+}
+
+function showWaiting(name) {
+  inCall = false;
+  entryView.hidden = true;
+  waitingView.hidden = false;
+  callView.hidden = true;
+  callTopbar.hidden = true;
+  endedView.hidden = true;
+  audioBanner.hidden = true;
+  setWaitingError('');
+  waitingName.textContent = name;
+  const av = getAvatar();
+  waitingAvatar.className = `avatar avatar--md avatar--c${colorIndex(name)}${av ? ' has-avatar' : ''}`;
+  waitingAvatar.replaceChildren();
+  if (av) {
+    const img = document.createElement('img');
+    img.className = 'avatar__photo';
+    img.alt = '';
+    img.draggable = false;
+    img.src = av;
+    waitingAvatar.appendChild(img);
+  } else {
+    waitingAvatar.textContent = initials(name);
+  }
+  waitingStatus.textContent = 'Отправляем заявку Zisvit…';
+}
+
+function showCallView() {
+  entryView.hidden = true;
+  waitingView.hidden = true;
+  endedView.hidden = true;
+  callView.hidden = false;
+  callTopbar.hidden = false;
+}
+
+function showEnded({ eyebrow = 'Звонок завершён', title, text, retry = false, retryLabel = 'Попробовать снова', icon: iconName = 'phoneOff' }) {
+  inCall = false;
+  entryView.hidden = true;
+  waitingView.hidden = true;
+  callView.hidden = true;
+  callTopbar.hidden = true;
+  endedView.hidden = false;
+  connBanner.hidden = true;
+  audioBanner.hidden = true;
+  endedEyebrow.textContent = eyebrow;
+  endedTitle.textContent = title;
+  endedText.textContent = text;
+  endedRetryBtn.hidden = !retry;
+  endedRetryBtn.textContent = retryLabel;
+  endedIcon.replaceChildren(icon(iconName));
+  announce(`${title}. ${text}`);
+}
+
+function showDeclined(detail) {
+  const copy = DECLINED_COPY[detail.reason] || {
+    title: 'Не удалось войти',
+    text: detail.message || 'Zisvit не впустил вас в комнату.',
+    retry: false,
+    icon: 'x',
+  };
+  showEnded({
+    eyebrow: 'Доступ не получен',
+    title: copy.title,
+    text: copy.text,
+    retry: copy.retry,
+    icon: copy.icon,
+  });
+  toast(copy.title, 'error');
+}
+
+function showEndedReason(reason, message) {
+  const copy = ENDED_COPY[reason] || {
+    title: 'Звонок завершён',
+    text: message || 'Соединение с комнатой потеряно.',
+    retry: false,
+    icon: 'phoneOff',
+  };
+  showEnded(copy);
+  if (reason === 'host_ended' || reason === 'host_timeout' || reason === 'closed') {
+    toast(copy.title, 'info');
+  }
+}
+
+function handleConnection(detail) {
+  const copy = CONN_COPY[detail.state] || CONN_COPY.connecting;
+  setStatus(connPill, copy.tone, copy.label);
+  connBanner.hidden = !copy.banner;
+}
+
+function updateHostPresence(online) {
+  if (!hostPresence) return;
+  hostPresence.dataset.online = online ? 'true' : 'false';
+  hostPresence.classList.toggle('badge--ok', online);
+  hostPresence.classList.toggle('badge--warn', !online);
+  hostPresence.replaceChildren(
+    h('span', { class: 'dot' }),
+    document.createTextNode(online ? 'Zisvit на связи' : 'Zisvit не на связи'),
+  );
+}
+
+function ensureCallUi(inst) {
+  if (!tiles) tiles = new TileBoard({ role: 'guest', engine: inst, onToggleSelf: () => { controls?.onMicClick(); } });
+  else tiles.engine = inst;
+  if (!controls) controls = new MicControls(inst, { onAnnounce: announce });
+  else controls.engine = inst;
+}
+
+function stopEngine() {
+  fileShare?.clear?.();
+  fileShare = null;
+  const old = engine;
+  engine = null;
+  if (!old) return;
+  try { old.stop(); } catch (err) { console.error('engine stop failed', err); }
+}
+
+function setChatE2EStatus(ok, note) {
+  if (!chatE2E) return;
+  chatE2E.textContent = note;
+  chatE2E.dataset.state = ok ? 'ok' : 'warn';
+}
+
+async function initChatKey() {
+  const fromHash = getChatKeyFromLocation();
+  const raw = fromHash || recallChatKey() || '';
+  if (!raw) {
+    chatKey = null;
+    chatKeyRaw = '';
+    setChatE2EStatus(false, 'E2E: ключ не найден');
+    return;
+  }
+  try {
+    chatKey = await importChatKey(raw);
+    chatKeyRaw = raw;
+    rememberChatKey(raw);
+    setChatE2EStatus(true, 'E2E: включено');
+  } catch {
+    chatKey = null;
+    chatKeyRaw = '';
+    setChatE2EStatus(false, 'E2E: ключ не найден');
+  }
+}
+
+function fmtTime(ts) {
+  try {
+    return new Date(ts || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+async function appendChatMessage(msg) {
+  if (!chatLog) return;
+  const name = (msg && msg.name) ? String(msg.name) : 'Участник';
+  let text = (msg && msg.text) ? String(msg.text) : '';
+  const self = !!(msg && msg.self);
+  if (isE2EPayload(text)) {
+    if (chatKey) {
+      try { text = await decryptChat(chatKey, text); }
+      catch { text = '[не удалось расшифровать сообщение]'; }
+    } else {
+      text = '[зашифрованное сообщение: нет ключа]';
+    }
+  }
+  const row = h(
+    'article',
+    { class: `chat-msg${self ? ' chat-msg--self' : ''}` },
+    h(
+      'div',
+      { class: 'chat-msg__meta' },
+      h('span', { class: 'chat-msg__name' }, self ? 'Вы' : name),
+      h('span', { class: 'chat-msg__time' }, fmtTime(msg?.at)),
+    ),
+    h('p', { class: 'chat-msg__text' }, text),
+  );
+  chatLog.appendChild(row);
+  chatTotal += 1;
+  if (chatCount) chatCount.textContent = String(chatTotal);
+  if (chatEmpty) chatEmpty.hidden = true;
+  chatLog.scrollTop = chatLog.scrollHeight;
+  if (!self) playNotifySound();
+}
+
+function bindEngine(inst) {
+  inst.on((type, detail) => {
+    if (inst !== engine) return;
+    switch (type) {
+      case 'connection':
+        handleConnection(detail || {});
+        break;
+      case 'join-pending':
+        waitingStatus.textContent = 'Zisvit уже видит заявку';
+        setWaitingError('');
+        announce('Заявка отправлена. Ждём ответа Zisvit.');
+        break;
+      case 'join-error': {
+        const text = detail.code === 'INVALID_NAME'
+          ? 'Имя не подошло. Проверьте его и попробуйте снова.'
+          : 'Не удалось отправить заявку. Попробуйте ещё раз.';
+        waitingStatus.textContent = 'Заявка не отправлена';
+        setWaitingError(text);
+        announce(text);
+        break;
+      }
+      case 'accepted': {
+        const resumed = !!(detail && detail.resumed);
+        inCall = true;
+        ensureCallUi(inst);
+        showCallView();
+        const hostPeer = inst.getPeers().find((p) => p.isHost);
+        updateHostPresence(hostPeer ? hostPeer.online !== false : true);
+        audioBanner.hidden = true;
+        tiles.render();
+        controls.render(inst.getSelf());
+        announce(resumed ? 'Соединение восстановлено' : 'Вы в звонке');
+        if (resumed) toast('Соединение восстановлено', 'ok');
+        if (detail && Array.isArray(detail.history)) renderChatHistory(detail.history, appendChatMessage, () => chatKey);
+        break;
+      }
+      case 'local':
+        if (!inCall) break;
+        if (tiles) tiles.render();
+        if (controls) controls.render(detail);
+        break;
+      case 'peers':
+        if (!inCall) break;
+        if (tiles) tiles.render();
+        break;
+      case 'volume':
+        if (tiles) tiles.setPeerVolumeDisplay(detail.peerId, detail.volume);
+        break;
+      case 'host-online':
+        updateHostPresence(true);
+        announce('Zisvit на связи');
+        break;
+      case 'host-offline':
+        updateHostPresence(false);
+        announce('Zisvit не на связи');
+        break;
+      case 'audio':
+        audioBanner.hidden = !detail.blocked;
+        if (detail.blocked) announce('Звук заблокирован браузером. Нажмите «Включить звук».');
+        break;
+      case 'server-error': {
+        const map = {
+          RATE_LIMITED: 'Слишком много запросов. Подождите немного.',
+          TOO_LARGE: 'Слишком длинное сообщение.',
+          INVALID_MESSAGE: 'Некорректное сообщение.',
+          INTERNAL: 'Внутренняя ошибка сервера.',
+        };
+        toast(map[detail.code] || 'Ошибка соединения с сервером. Попробуйте ещё раз.', 'error');
+        break;
+      }
+      case 'chat-message':
+        appendChatMessage(detail);
+        break;
+      case 'file':
+        fileShare?.onFile(detail);
+        break;
+      case 'chat-history':
+        renderChatHistory(detail.items, appendChatMessage, () => chatKey);
+        break;
+      case 'peer-typing':
+        showTypingNote(typingNote, detail.name, detail.typing);
+        break;
+      case 'screen':
+        renderScreenState(detail);
+        if (tiles) tiles.render();
+        break;
+      case 'peer-video':
+        if (tiles) tiles.render();
+        break;
+      case 'declined':
+        showDeclined(detail);
+        break;
+      case 'ended':
+        showEndedReason(detail.reason, detail.message);
+        break;
+      default:
+        break;
+    }
+  });
+}
+
+function handleJoinSubmit() {
+  const name = nameInput.value.trim().replace(/\s+/g, ' ');
+  if (!name) {
+    setJoinError('Введите имя');
+    announce('Введите имя');
+    nameInput.focus();
+    return;
+  }
+  if (name.length > 32) {
+    setJoinError('Имя слишком длинное');
+    announce('Имя слишком длинное');
+    nameInput.focus();
+    return;
+  }
+  setJoinError('');
+  try { setProfile({ name }); } catch {}
+  stopEngine();
+  const inst = new CallEngine({ role: 'guest', token, guestName: name });
+  engine = inst;
+  applyScreenPrefsToUI(inst.screenPrefs || {});
+  renderScreenState(inst.getScreenState ? inst.getScreenState() : {});
+  startNetStats();
+  bindEngine(inst);
+  fileShare = new FileShare({
+    engine: inst,
+    chatLog,
+    getChatKey: () => chatKey,
+    selfLabel: 'Вы',
+    onItem: () => {
+      chatTotal += 1;
+      if (chatCount) chatCount.textContent = String(chatTotal);
+      if (chatEmpty) chatEmpty.hidden = true;
+    },
+  });
+  fileShare.bind($('#fileInput'), $('#fileAttachBtn'), $('.chat-card'));
+  showWaiting(name);
+  announce('Заявка отправлена. Ждём ответа Zisvit.');
+  try {
+    inst.startGuest();
+  } catch (err) {
+    console.error('failed to start guest engine', err);
+    showEndedReason('network');
+  }
+}
+
+joinForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  handleJoinSubmit();
+});
+
+nameInput.addEventListener('input', () => {
+  if (!joinError.hidden) setJoinError('');
+});
+
+cancelJoinBtn.addEventListener('click', () => {
+  if (engine) {
+    try { engine.cancelJoin(); } catch (err) { console.error('cancel failed', err); }
+    stopEngine();
+  }
+  showEntry({ clearError: true });
+  toast('Заявка отменена');
+  announce('Заявка отменена');
+  nameInput.focus();
+});
+
+leaveBtn.addEventListener('click', () => {
+  stopEngine();
+  showEntry({ clearError: true });
+  toast('Вы вышли из звонка');
+  announce('Вы вышли из звонка');
+  nameInput.focus();
+});
+
+endedRetryBtn.addEventListener('click', () => {
+  stopEngine();
+  showEntry({ clearError: true });
+  announce('Введите имя, чтобы попробовать снова');
+  nameInput.focus();
+});
+
+enableSoundBtn.addEventListener('click', () => {
+  if (engine) engine.unlockAudio();
+});
+
+if (screenSettingsBtn && screenSettingsPanel) {
+  const toggleScreenSettings = () => {
+    const open = screenSettingsPanel.hidden;
+    screenSettingsPanel.hidden = !open;
+    screenSettingsBtn.setAttribute('aria-expanded', String(open));
+  };
+  screenSettingsBtn.addEventListener('click', toggleScreenSettings);
+  screenStatusEl?.addEventListener('click', toggleScreenSettings);
+}
+const syncScreenPrefs = async () => {
+  if (!engine) return;
+  const prefs = readScreenPrefsFromUI();
+  screenAudioWanted = !!prefs.audio;
+  try { localStorage.setItem('sozvon.screenAudioWanted', screenAudioWanted ? '1' : '0'); } catch {}
+  engine.setScreenPrefs(prefs);
+  // Apply quality/FPS immediately by re-acquiring capture while sharing.
+  if (engine.screenSharing) {
+    try { await engine.startScreenShare({ withAudio: prefs.audio, quality: prefs.quality, fps: prefs.fps }); }
+    catch (e) { console.error('[screen-share] reconfigure failed', e); }
+  }
+};
+screenPreviewToggle?.addEventListener('change', () => {
+  if (!screenPreviewToggle.checked) previewExpanded = false;
+  engine?.setScreenPrefs({ preview: !!screenPreviewToggle.checked });
+  updateScreenPreview();
+});
+$('#screenPreviewClose')?.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  if (isPreviewFullscreen()) {
+    try { await (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document); } catch { /* ignore */ }
+  }
+  previewExpanded = false;
+  if (screenPreviewToggle) screenPreviewToggle.checked = false;
+  engine?.setScreenPrefs({ preview: false });
+  updateScreenPreview();
+});
+screenPreviewFloat?.addEventListener('click', (e) => {
+  if (e.target.closest('#screenPreviewClose')) return;
+  togglePreviewFullscreen();
+});
+$('#screenPreviewBtn')?.addEventListener('click', () => {
+  if (!engine || !engine.screenSharing) { toast('Сначала нажмите «Показать экран»', 'info'); return; }
+  togglePreviewFullscreen();
+});
+autoAdaptToggle?.addEventListener('change', () => engine?.setScreenPrefs({ autoAdapt: !!autoAdaptToggle.checked }));
+screenQualitySel?.addEventListener('change', syncScreenPrefs);
+screenFpsSel?.addEventListener('change', syncScreenPrefs);
+screenAudioToggle?.addEventListener('change', async () => {
+  if (!engine) { syncScreenPrefs(); return; }
+  const want = !!screenAudioToggle.checked;
+  screenAudioWanted = want;
+  try { localStorage.setItem('sozvon.screenAudioWanted', want ? '1' : '0'); } catch {}
+  if (engine.screenSharing) {
+    await engine.setScreenAudioEnabled(want);
+  } else {
+    engine.setScreenPrefs({ ...readScreenPrefsFromUI(), audio: want });
+  }
+  renderScreenState(engine.getScreenState ? engine.getScreenState() : {});
+});
+screenShareBtn?.addEventListener('click', async () => {
+  if (!engine || screenShareBtn.disabled) return;
+  if (engine.screenSharing) { engine.stopScreenShare(); return; }
+  const prefs = readScreenPrefsFromUI();
+  screenAudioWanted = !!prefs.audio;
+  try { localStorage.setItem('sozvon.screenAudioWanted', screenAudioWanted ? '1' : '0'); } catch {}
+  engine.setScreenPrefs(prefs);
+  try {
+    await engine.startScreenShare({ withAudio: prefs.audio, quality: prefs.quality, fps: prefs.fps });
+  } catch (e) {
+    console.error('[screen-share] click handler error', e);
+    if (screenErrorEl) { screenErrorEl.textContent = 'Не удалось запустить трансляцию экрана.'; screenErrorEl.hidden = false; }
+    else if (screenStatusEl) screenStatusEl.textContent = 'Не удалось запустить трансляцию экрана.';
+  }
+});
+
+chatForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = String(chatInput?.value || '').trim();
+  if (!text || !engine || !inCall) return;
+  let payload = text;
+  if (chatKey) {
+    try { payload = await encryptChat(chatKey, text); }
+    catch { toast('Не удалось зашифровать сообщение', 'error'); return; }
+  }
+  const ok = engine.sendChat(payload);
+  if (ok && chatInput) {
+    chatInput.value = '';
+    chatInput.focus();
+  }
+});
+
+bindNetworkBanner();
+initMotion();
+  initSeasonalDecor();
+initChatKey().catch(() => {});
+
+token = parseToken();
+const isPublicJoin = !token && (location.pathname.endsWith('/join'));
+// Prefill remembered nickname
+try {
+  const saved = (getProfile().name || '').trim();
+  if (saved && nameInput && !nameInput.value) nameInput.value = saved;
+} catch {}
+if (!token && !isPublicJoin) {
+  showEnded({
+    eyebrow: 'Доступ не получен',
+    title: 'Ссылка недействительна',
+    text: 'Похоже, ссылка повреждена или устарела. Попросите у Zisvit новую ссылку.',
+    retry: false,
+    icon: 'link',
+  });
+} else {
+  showEntry({ clearError: true });
+  try {
+    const saved = (getProfile().name || '').trim();
+    if (saved && nameInput && !nameInput.value) nameInput.value = saved;
+  } catch {}
+}

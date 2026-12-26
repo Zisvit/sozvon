@@ -1,0 +1,19 @@
+{
+  "name": "Созвон — голосовая комната",
+  "short_name": "Курилка",
+  "description": "Голосовая конференция с подтверждением гостей хостом",
+  "lang": "ru",
+  "start_url": "./host",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "icons/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

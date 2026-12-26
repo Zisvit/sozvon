@@ -1,0 +1,814 @@
+export const BASE = document.documentElement.dataset.base || '';
+
+export const $ = (selector, root = document) => root.querySelector(selector);
+export const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+export function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, Number(value) || 0));
+}
+
+function appendChild(node, child) {
+  if (child == null || child === false || child === true) return;
+  if (Array.isArray(child)) {
+    for (const item of child) appendChild(node, item);
+    return;
+  }
+  if (child instanceof Node) {
+    node.appendChild(child);
+    return;
+  }
+  node.appendChild(document.createTextNode(String(child)));
+}
+
+export function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value == null || value === false) continue;
+    if (key === 'class') el.className = value;
+    else if (key === 'text') el.textContent = value;
+    else if (key === 'dataset') {
+      for (const [dataKey, dataValue] of Object.entries(value)) {
+        if (dataValue != null) el.dataset[dataKey] = dataValue;
+      }
+    } else if (key === 'value') el.value = value;
+    else if (key === 'checked') el.checked = Boolean(value);
+    else if (key.startsWith('on') && typeof value === 'function') {
+      el.addEventListener(key.slice(2).toLowerCase(), value);
+    } else if (value === true) {
+      el.setAttribute(key, '');
+    } else {
+      el.setAttribute(key, String(value));
+    }
+  }
+  for (const child of children) appendChild(el, child);
+  return el;
+}
+
+const ICONS = {
+  wave: '<path d="M2 10v4"/><path d="M6 6v12"/><path d="M10 3v18"/><path d="M14 8v8"/><path d="M18 5v14"/><path d="M22 10v4"/>',
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+  micOff: '<path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M17 16.95A7 7 0 0 1 5 12v-2"/><path d="M19 10v2a7 7 0 0 1-.11 1.23"/><path d="M12 19v3"/><path d="m2 2 20 20"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  userMinus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" x2="16" y1="11" y2="11"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  phoneOff: '<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><path d="m2 2 20 20"/>',
+  volume: '<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  arrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+  paperclip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+};
+
+export function icon(name, className = 'icon') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('class', className);
+  svg.innerHTML = ICONS[name] || ICONS.wave;
+  return svg;
+}
+
+export function initials(name) {
+  const text = String(name || '').trim();
+  if (!text) return '?';
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return [...words[0]].slice(0, 2).join('').toUpperCase();
+  return ([...words[0]][0] + [...words[1]][0]).toUpperCase();
+}
+
+export function colorIndex(seed) {
+  let hash = 0;
+  for (const ch of String(seed || 'x')) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  return hash % 5;
+}
+
+export async function api(path, options = {}) {
+  const opts = { credentials: 'same-origin', ...options };
+  if (opts.body && typeof opts.body !== 'string') {
+    opts.body = JSON.stringify(opts.body);
+    opts.headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  }
+  const res = await fetch(BASE + path, opts);
+  let data = null;
+  try { data = await res.json(); } catch { /* non-json response */ }
+  return { res, data };
+}
+
+export async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fall through to legacy copy */ }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.className = 'sr-only';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function wsUrl() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}${BASE}/ws`;
+}
+
+export function setStatus(el, tone, label) {
+  if (!el) return;
+  el.dataset.tone = tone;
+  el.classList.remove('status-pill--live', 'status-pill--warn', 'status-pill--offline', 'status-pill--connecting');
+  el.classList.add(`status-pill--${tone}`);
+  const text = el.querySelector('.status-pill__text');
+  if (text) text.textContent = label;
+  else el.textContent = label;
+  el.setAttribute('aria-label', label);
+}
+
+export function announce(message) {
+  const live = document.getElementById('liveRegion');
+  if (!live) return;
+  live.textContent = '';
+  window.setTimeout(() => { live.textContent = message; }, 30);
+}
+
+export function toast(message, tone = 'info') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.dataset.tone = tone;
+  el.hidden = false;
+  el.classList.add('toast--visible');
+  window.clearTimeout(toast._timer);
+  toast._timer = window.setTimeout(() => {
+    el.classList.remove('toast--visible');
+    window.setTimeout(() => { el.hidden = true; }, 220);
+  }, 3600);
+}
+
+export function loadNoisePref() {
+  try {
+    const raw = localStorage.getItem('sozvon.noise');
+    return raw === null ? true : raw === '1';
+  } catch { return true; }
+}
+
+export function saveNoisePref(enabled) {
+  try { localStorage.setItem('sozvon.noise', enabled ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+
+const LITE_KEY = 'sozvon.lite';
+export function isLiteMode() {
+  try { return localStorage.getItem(LITE_KEY) === '1'; } catch { return false; }
+}
+export function applyLiteMode(enabled = isLiteMode()) {
+  const on = !!enabled;
+  document.documentElement.dataset.lite = on ? '1' : '0';
+  document.body?.classList.toggle('lite-mode', on);
+  return on;
+}
+export function setLiteMode(enabled) {
+  const on = !!enabled;
+  try { localStorage.setItem(LITE_KEY, on ? '1' : '0'); } catch {}
+  applyLiteMode(on);
+  return on;
+}
+
+const PALETTE_KEY = 'sozvon.palette';
+export function getPalette() {
+  try { return localStorage.getItem(PALETTE_KEY) || 'graphite'; } catch { return 'graphite'; }
+}
+export function applyPalette(name = getPalette()) {
+  const p = name || 'graphite';
+  document.documentElement.dataset.palette = p;
+  return p;
+}
+export function setPalette(name) {
+  const p = name || 'graphite';
+  try { localStorage.setItem(PALETTE_KEY, p); } catch {}
+  return applyPalette(p);
+}
+
+const BG_KEY = 'sozvon.bg';
+export function getBackground() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BG_KEY) || '{}');
+    const type = raw && typeof raw.type === 'string' ? raw.type : 'default';
+    const value = raw && typeof raw.value === 'string' ? raw.value : '';
+    return { type, value };
+  } catch { return { type: 'default', value: '' }; }
+}
+export function applyBackground(bg = getBackground()) {
+  const b = bg && typeof bg === 'object' ? bg : { type: 'default', value: '' };
+  const root = document.documentElement;
+  const body = document.body;
+  const type = (b.type === 'color' || b.type === 'image' || b.type === 'gradient') ? b.type : 'default';
+  root.dataset.bg = type;
+  root.style.removeProperty('--custom-bg-image');
+  root.style.removeProperty('--custom-bg-color');
+  body?.style.removeProperty('background-image');
+  body?.style.removeProperty('background-color');
+  body?.style.removeProperty('background-size');
+  body?.style.removeProperty('background-position');
+  body?.style.removeProperty('background-attachment');
+  body?.style.removeProperty('background-repeat');
+  if (type === 'color' && b.value) {
+    root.style.setProperty('--custom-bg-color', b.value);
+    body?.style.setProperty('background-color', b.value, 'important');
+    body?.style.setProperty('background-image', 'none', 'important');
+  } else if (type === 'image' && b.value) {
+    const safe = b.value.replace(/"/g, '');
+    root.style.setProperty('--custom-bg-image', `url("${safe}")`);
+    body?.style.setProperty('background-image', `linear-gradient(rgba(0,0,0,.38), rgba(0,0,0,.52)), url("${safe}")`, 'important');
+    body?.style.setProperty('background-size', 'cover', 'important');
+    body?.style.setProperty('background-position', 'center', 'important');
+    body?.style.setProperty('background-attachment', 'fixed', 'important');
+  } else if (type === 'gradient' && b.value) {
+    body?.style.setProperty('background-image', b.value, 'important');
+    body?.style.setProperty('background-size', 'cover', 'important');
+    body?.style.setProperty('background-attachment', 'fixed', 'important');
+  }
+  return { type, value: b.value || '' };
+}
+export function setBackground(bg) {
+  const cur = getBackground();
+  const next = { ...cur, ...(bg || {}) };
+  if (!['default','color','image','gradient'].includes(next.type)) next.type = 'default';
+  if (typeof next.value !== 'string') next.value = '';
+  if ((next.type === 'image' || next.type === 'gradient') && next.value.length > 700000) next.value = cur.value;
+  try { localStorage.setItem(BG_KEY, JSON.stringify(next)); } catch {}
+  return applyBackground(next);
+}
+
+const PROFILE_KEY = 'sozvon.profile';
+export function getProfile() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+    return {
+      name: typeof raw.name === 'string' ? raw.name.trim().replace(/\s+/g,' ').slice(0, 32) : '',
+      avatar: typeof raw.avatar === 'string' && raw.avatar.startsWith('data:image/') ? raw.avatar : '',
+    };
+  } catch { return { name: '', avatar: '' }; }
+}
+export function setProfile(patch) {
+  const cur = getProfile();
+  const next = { ...cur, ...(patch || {}) };
+  next.name = typeof next.name === 'string' ? next.name.trim().replace(/\s+/g,' ').slice(0, 32) : cur.name;
+  if (typeof next.avatar !== 'string') next.avatar = cur.avatar;
+  if (next.avatar && !next.avatar.startsWith('data:image/')) next.avatar = cur.avatar;
+  if (next.avatar.length > 350000) next.avatar = cur.avatar; // keep localStorage safe
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(next)); } catch {}
+  return next;
+}
+export function getSavedName() { return getProfile().name; }
+export function setSavedName(name) { return setProfile({ name }).name; }
+export function getAvatar() { return getProfile().avatar; }
+
+
+export function formatDuration(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export function bindNetworkBanner() {
+  const banner = document.getElementById('netBanner');
+  if (!banner) return;
+  const update = () => { banner.hidden = navigator.onLine !== false; };
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  update();
+}
+
+export function initMotion() {
+  const lite = applyLiteMode();
+  const reduce = lite || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const selectors = [
+    '.topbar', '.hero__text', '.hero__aside > *', '.dash-grid > *',
+    '.room-card', '.sidebar > *', '.card--auth', '.card--waiting', '.card--ended',
+    '.auth-card', '.panel', '.info-card'
+  ];
+  const nodes = Array.from(document.querySelectorAll(selectors.join(',')))
+    .filter((el, i, arr) => arr.indexOf(el) === i && !el.classList.contains('reveal'));
+  nodes.forEach((el, i) => {
+    el.classList.add('reveal');
+    el.style.setProperty('--reveal-delay', `${Math.min(i * 55, 420)}ms`);
+  });
+  if (reduce) {
+    nodes.forEach((el) => el.classList.add('is-visible'));
+    return;
+  }
+  requestAnimationFrame(() => {
+    nodes.forEach((el) => el.classList.add('is-visible'));
+  });
+}
+
+// --- E2E chat crypto (AES-GCM 256, key in URL fragment #k=...) ---
+const CHAT_KEY_STORE = 'sozvon.chat.key';
+
+export function b64urlEncode(bytes) {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+export function b64urlDecode(str) {
+  const b64 = String(str || '').replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(String(str || '').length / 4) * 4, '=');
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export async function generateChatKey() {
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', key));
+  return { key, raw: b64urlEncode(raw) };
+}
+
+export async function importChatKey(rawStr) {
+  const bytes = b64urlDecode(rawStr);
+  return crypto.subtle.importKey('raw', bytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+export function getChatKeyFromLocation() {
+  try {
+    const hash = new URLSearchParams((location.hash || '').slice(1));
+    return hash.get('k') || '';
+  } catch { return ''; }
+}
+
+export function rememberChatKey(raw) {
+  try { if (raw) sessionStorage.setItem(CHAT_KEY_STORE, raw); } catch {}
+}
+
+export function recallChatKey() {
+  try { return sessionStorage.getItem(CHAT_KEY_STORE) || ''; } catch { return ''; }
+}
+
+export function clearRememberedChatKey() {
+  try { sessionStorage.removeItem(CHAT_KEY_STORE); } catch {}
+}
+
+export async function encryptChat(key, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = new TextEncoder().encode(String(text));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc));
+  return JSON.stringify({ v: 1, n: b64urlEncode(iv), c: b64urlEncode(ct) });
+}
+
+export async function decryptChat(key, payload) {
+  const obj = JSON.parse(String(payload || ''));
+  if (!obj || obj.v !== 1 || typeof obj.n !== 'string' || typeof obj.c !== 'string') throw new Error('bad-e2e');
+  const iv = b64urlDecode(obj.n);
+  const ct = b64urlDecode(obj.c);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+  return new TextDecoder().decode(pt);
+}
+
+export function withChatKey(url, rawKey) {
+  if (!rawKey) return url;
+  const u = new URL(url, location.origin);
+  u.hash = 'k=' + encodeURIComponent(rawKey);
+  return u.toString();
+}
+
+export function isE2EPayload(text) {
+  if (typeof text !== 'string' || !text.startsWith('{')) return false;
+  try { const o = JSON.parse(text); return o && o.v === 1 && typeof o.c === 'string' && typeof o.n === 'string'; } catch { return false; }
+}
+
+export function initSeasonalDecor() {
+  if (document.querySelector('.bg-scene')) return;
+  const lite = isLiteMode();
+  const reduce = lite || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (lite) {
+    document.documentElement.dataset.lite = '1';
+    return; // no decorative DOM in lite mode
+  }
+  const scene = document.createElement('div');
+  scene.className = 'bg-scene';
+  scene.setAttribute('aria-hidden', 'true');
+  scene.innerHTML = ''
+    + '<div class="bg-scene__sky"></div>'
+    + '<div class="bg-scene__stars" id="bgStars"></div>'
+    + '<div class="bg-scene__aurora"></div>'
+    + '<div class="bg-scene__glow bg-scene__glow--a"></div>'
+    + '<div class="bg-scene__glow bg-scene__glow--b"></div>'
+    + '<div class="bg-scene__orbs"><span></span><span></span><span></span><span></span><span></span></div>'
+    + '<div class="bg-scene__horizon"></div>'
+    + '<div class="bg-scene__noise"></div>'
+    + '<div class="bg-scene__snow" id="bgSnow"></div>';
+  document.body.prepend(scene);
+
+  const stars = scene.querySelector('#bgStars');
+  const starCount = reduce ? 0 : (window.innerWidth < 700 ? 18 : 30);
+  for (let i = 0; i < starCount; i++) {
+    const s = document.createElement('span');
+    s.className = 'bg-star';
+    const size = 1 + Math.random() * 2.6;
+    s.style.left = (Math.random() * 100).toFixed(2) + '%';
+    s.style.top = (Math.random() * 62).toFixed(2) + '%';
+    s.style.width = size.toFixed(2) + 'px';
+    s.style.height = size.toFixed(2) + 'px';
+    s.style.setProperty('--tw', (2.8 + Math.random() * 4.5).toFixed(2) + 's');
+    s.style.setProperty('--td', (-Math.random() * 5).toFixed(2) + 's');
+    s.style.opacity = (0.25 + Math.random() * 0.75).toFixed(2);
+    stars.appendChild(s);
+  }
+
+  const garland = document.createElement('div');
+  garland.className = 'garland';
+  garland.setAttribute('aria-label', 'Гирлянда (можно нажимать на лампочки)');
+  const count = window.innerWidth < 700 ? 18 : 34;
+  const colors = ['#ffd36a','#ff8a8a','#8fd3ff','#9dffb0','#ffb3f0','#fff3a3'];
+  for (let i = 0; i < count; i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'garland__bulb';
+    const hang = 6 + Math.sin(i * 0.55) * 7 + Math.sin(i * 1.3) * 2.5;
+    const rot = Math.sin(i * 0.8) * 7;
+    b.style.setProperty('--bulb-color', colors[i % colors.length]);
+    b.style.setProperty('--hang', hang.toFixed(1) + 'px');
+    b.style.setProperty('--rot', rot.toFixed(1) + 'deg');
+    b.style.animationDelay = (Math.random() * 2.5).toFixed(2) + 's';
+    b.innerHTML = '<span class="garland__wire"></span><span class="garland__cap"></span><span class="garland__glass"></span><span class="garland__glow"></span>';
+    b.title = 'Лампочка: нажми, чтобы снять/починить';
+    garland.appendChild(b);
+  }
+  document.body.appendChild(garland);
+
+  // Interactive garland: take bulb apart -> robot repairs it
+  let robotBusy = false;
+  const ensureRobot = () => {
+    let r = garland.querySelector('.garland-robot');
+    if (!r) {
+      r = document.createElement('div');
+      r.className = 'garland-robot';
+      r.setAttribute('aria-hidden', 'true');
+      r.innerHTML = ''
+        + '<span class="garland-robot__shadow"></span>'
+        + '<span class="garland-robot__antenna"><span class="garland-robot__antenna-tip"></span></span>'
+        + '<span class="garland-robot__head">'
+        +   '<span class="garland-robot__visor">'
+        +     '<span class="garland-robot__eye"></span><span class="garland-robot__eye"></span>'
+        +   '</span>'
+        +   '<span class="garland-robot__mouth"></span>'
+        + '</span>'
+        + '<span class="garland-robot__neck"></span>'
+        + '<span class="garland-robot__body">'
+        +   '<span class="garland-robot__bolt garland-robot__bolt--tl"></span>'
+        +   '<span class="garland-robot__bolt garland-robot__bolt--tr"></span>'
+        +   '<span class="garland-robot__bolt garland-robot__bolt--bl"></span>'
+        +   '<span class="garland-robot__bolt garland-robot__bolt--br"></span>'
+        +   '<span class="garland-robot__panel">'
+        +     '<span class="garland-robot__panel-light"></span>'
+        +     '<span class="garland-robot__panel-bars"><i></i><i></i><i></i></span>'
+        +   '</span>'
+        + '</span>'
+        + '<span class="garland-robot__arm garland-robot__arm--left"><span class="garland-robot__claw"><span class="garland-robot__spare"></span></span></span>'
+        + '<span class="garland-robot__arm garland-robot__arm--right"><span class="garland-robot__tool"><span class="garland-robot__tool-head"></span></span></span>'
+        + '<span class="garland-robot__tracks"><span class="garland-robot__wheel"></span><span class="garland-robot__wheel"></span><span class="garland-robot__wheel"></span></span>'
+        + '<span class="garland-robot__speech">чиню…</span>';
+      garland.appendChild(r);
+    }
+    return r;
+  };
+  const spawnSparks = (robot) => {
+    const host = robot.querySelector('.garland-robot__tool-head') || robot;
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('span');
+      s.className = 'garland-robot__spark';
+      const a = (Math.random() * Math.PI * 1.2) - Math.PI * 0.1;
+      const dist = 10 + Math.random() * 18;
+      s.style.setProperty('--sx', Math.cos(a) * dist + 'px');
+      s.style.setProperty('--sy', (-8 - Math.random() * 18) + 'px');
+      s.style.setProperty('--sd', (220 + Math.random() * 260) + 'ms');
+      host.appendChild(s);
+      s.addEventListener('animationend', () => s.remove(), { once: true });
+    }
+  };
+  const repairBulb = async (bulb) => {
+    if (!bulb || !bulb.classList.contains('is-broken') || robotBusy) return;
+    robotBusy = true;
+    const robot = ensureRobot();
+    const g = garland.getBoundingClientRect();
+    const b = bulb.getBoundingClientRect();
+    const targetX = Math.max(24, Math.min(g.width - 56, b.left - g.left + b.width / 2 - 8));
+    robot.className = 'garland-robot is-active';
+    robot.style.transition = 'none';
+    robot.style.opacity = '0';
+    robot.style.setProperty('--robot-x', '-90px');
+    robot.style.setProperty('--robot-y', '0px');
+    void robot.offsetWidth;
+    robot.style.transition = 'transform .62s cubic-bezier(.2,.85,.2,1), opacity .22s ease';
+    robot.style.opacity = '1';
+    robot.style.setProperty('--robot-x', targetX + 'px');
+    // drive in
+    await new Promise(r => setTimeout(r, 650));
+    robot.classList.add('is-scanning');
+    await new Promise(r => setTimeout(r, 260));
+    robot.classList.remove('is-scanning');
+    robot.classList.add('is-working');
+    // unscrew / fix
+    await new Promise(r => setTimeout(r, 180));
+    spawnSparks(robot);
+    bulb.classList.add('is-fixing');
+    await new Promise(r => setTimeout(r, 520));
+    spawnSparks(robot);
+    await new Promise(r => setTimeout(r, 340));
+    bulb.classList.remove('is-broken');
+    bulb.classList.remove('is-fixing');
+    bulb.classList.add('is-fixed');
+    setTimeout(() => bulb.classList.remove('is-fixed'), 900);
+    robot.classList.remove('is-working');
+    robot.classList.add('is-done');
+    await new Promise(r => setTimeout(r, 520));
+    robot.classList.remove('is-done');
+    robot.style.transition = 'transform .6s cubic-bezier(.4,.0,.8,.2), opacity .28s ease';
+    robot.style.setProperty('--robot-x', (garland.getBoundingClientRect().width + 100) + 'px');
+    robot.style.opacity = '0';
+    await new Promise(r => setTimeout(r, 640));
+    robot.className = 'garland-robot';
+    robot.style.opacity = '';
+    robot.style.transition = '';
+    robotBusy = false;
+  };
+  garland.addEventListener('click', (e) => {
+    const bulb = e.target.closest('.garland__bulb');
+    if (!bulb) return;
+    if (!bulb.classList.contains('is-broken')) {
+      bulb.classList.add('is-broken');
+      bulb.classList.remove('is-fixed');
+      bulb.classList.remove('is-fixing');
+      // robot comes after a moment
+      setTimeout(() => { repairBulb(bulb).catch(() => { robotBusy = false; }); }, 420);
+    } else {
+      // already broken - call robot now
+      repairBulb(bulb).catch(() => { robotBusy = false; });
+    }
+  });
+
+  const snow = scene.querySelector('#bgSnow');
+  const flakes = window.innerWidth < 700 ? 55 : 100;
+  for (let i = 0; i < flakes; i++) {
+    const f = document.createElement('span');
+    f.className = 'snowflake';
+    f.textContent = i % 4 === 0 ? '❄' : (i % 3 === 0 ? '✦' : '•');
+    const size = 5 + Math.random() * 12;
+    const left = Math.random() * 100;
+    const dur = 8 + Math.random() * 14;
+    const delay = Math.random() * 14;
+    const drift = (Math.random() * 60 - 30).toFixed(0) + 'px';
+    f.style.left = left + 'vw';
+    f.style.fontSize = size.toFixed(0) + 'px';
+    f.style.animationDuration = dur.toFixed(2) + 's';
+    f.style.animationDelay = (-delay).toFixed(2) + 's';
+    f.style.setProperty('--snow-drift', drift);
+    f.style.setProperty('--snow-o', (0.28 + Math.random() * 0.6).toFixed(2));
+    if (reduce) { f.style.animation = 'none'; f.style.top = (Math.random()*100)+'vh'; f.style.opacity = '0.25'; }
+    snow.appendChild(f);
+  }
+  initSnowCaps();
+}
+
+function initSnowCaps() {
+  if (isLiteMode()) return;
+  // snow sits only on main stage (not on chat/settings/entry/buttons)
+  const cards = Array.from(document.querySelectorAll('.stage'));
+  const caps = [];
+  for (const card of cards) {
+    if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
+    card.style.overflow = 'visible';
+    const c = document.createElement('canvas');
+    c.className = 'snow-cap';
+    c.setAttribute('aria-hidden', 'true');
+    card.appendChild(c);
+    caps.push({ card, c, ctx: c.getContext('2d'), h: [] });
+  }
+  function sizeCap(cap) {
+    const w = Math.max(60, Math.floor(cap.card.clientWidth));
+    const h = 38;
+    if (cap.c.width !== w || cap.c.height !== h) {
+      cap.c.width = w; cap.c.height = h;
+      cap.h = Array.from({length:w}, (_,i) => 1.2 + Math.random()*2.8 + Math.sin(i*0.17)*0.8);
+      cap.n = Array.from({length:w}, () => Math.random());
+      cap.bump = Array.from({length:w}, () => Math.random());
+    }
+  }
+  function draw(cap) {
+    const {c, ctx, h} = cap;
+    ctx.clearRect(0,0,c.width,c.height);
+    const base = c.height;
+    const edgePad = 14;
+    const surfaceY = base - 2; // keep snow above window edge, no solid block on it
+    const pts = [];
+    for (let x=0;x<c.width;x++) {
+      const t = Math.min(x, c.width - 1 - x);
+      const taper = Math.min(1, t / edgePad);
+      const smoothTaper = taper * taper * (3 - 2 * taper);
+      const pile = Math.max(0, (h[x]||0) * smoothTaper);
+      const noise = ((cap.n[x]||0)-0.5) * 0.5 * smoothTaper;
+      pts[x] = surfaceY - Math.max(0, pile + noise);
+    }
+    // gentle 3-tap smoothing so the silhouette has no 1px spikes
+    const smooth = pts.slice();
+    for (let x=1;x<c.width-1;x++) smooth[x] = pts[x-1]*0.25 + pts[x]*0.5 + pts[x+1]*0.25;
+    for (let x=0;x<c.width;x++) pts[x] = smooth[x];
+    // soft snow body (fades to transparent near base to avoid "white trapezoid")
+    const bodyGrad = ctx.createLinearGradient(0, 0, 0, base);
+    bodyGrad.addColorStop(0,'rgba(255,255,255,0.92)');
+    bodyGrad.addColorStop(0.55,'rgba(255,255,255,0.78)');
+    bodyGrad.addColorStop(1,'rgba(255,255,255,0.0)');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, base);
+    ctx.lineTo(0, pts[0]);
+    for (let x=1;x<c.width;x++) {
+      const prevX = x-1;
+      const midX = (prevX + x) / 2;
+      const midY = (pts[prevX] + pts[x]) / 2;
+      ctx.quadraticCurveTo(prevX, pts[prevX], midX, midY);
+    }
+    ctx.lineTo(c.width - 1, pts[c.width-1]);
+    ctx.lineTo(c.width, base);
+    ctx.closePath();
+    ctx.fill();
+
+    // soft highlight along top edge
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x=1;x<c.width;x++) {
+      const prevX = x-1;
+      const midX = (prevX + x) / 2;
+      const midY = (pts[prevX] + pts[x]) / 2;
+      if (x===1) ctx.moveTo(0, pts[0]);
+      ctx.quadraticCurveTo(prevX, pts[prevX], midX, midY);
+    }
+    ctx.stroke();
+
+    // fluffy bumps on top (texture), subtle
+    for (let x=6;x<c.width-6;x+=4) {
+      const t = Math.min(x, c.width - 1 - x);
+      const taper = Math.min(1, t / edgePad);
+      const smoothTaper = taper * taper * (3 - 2 * taper);
+      const pile = Math.max(0, (h[x]||0) * smoothTaper);
+      if (pile > 2.2) {
+        const topY = pts[x];
+        const r = (1.0 + (cap.bump[x]||0)*1.5) * (0.6 + smoothTaper*0.4);
+        ctx.fillStyle = `rgba(255,255,255,${0.18 + (cap.n[x]||0)*0.20})`;
+        ctx.beginPath();
+        ctx.arc(x, topY + r*0.4, r, Math.PI, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+  function spawnFallingSnow(cap, x, amount, edgeSide = 0) {
+    if (!cap || amount < 0.8) return;
+    if (cap.warmup > 0) return; // no particle burst on initial load
+    const r = cap.c.getBoundingClientRect();
+    if (!r.width) return;
+    const count = Math.min(2, 1 + Math.floor(amount / 4));
+    for (let k=0;k<count;k++) {
+      const p = document.createElement('span');
+      p.className = 'snow-fall-particle';
+      const size = 3 + Math.random()*4;
+      // fall from edge, outward (not onto the window)
+      const outward = edgeSide < 0 ? -(8 + Math.random()*18) : edgeSide > 0 ? (8 + Math.random()*18) : ((Math.random()*20)-10);
+      const left = r.left + x + outward;
+      const top = r.top + Math.max(2, cap.c.height - (cap.h[x]||0) - 4);
+      p.style.left = left + 'px';
+      p.style.top = top + 'px';
+      p.style.width = size + 'px';
+      p.style.height = size + 'px';
+      const driftX = edgeSide < 0 ? -(10 + Math.random()*18) : edgeSide > 0 ? (10 + Math.random()*18) : ((Math.random()*16)-8);
+      p.style.setProperty('--fall-x', driftX.toFixed(1) + 'px');
+      p.style.setProperty('--fall-dur', (1.0 + Math.random()*1.0).toFixed(2) + 's');
+      p.style.opacity = (0.45 + Math.random()*0.25).toFixed(2);
+      document.body.appendChild(p);
+      p.addEventListener('animationend', () => p.remove(), { once: true });
+    }
+  }
+
+  let settleCount = 0;
+  function settle() {
+    settleCount++;
+    for (const cap of caps) {
+      if (cap.warmup == null) cap.warmup = 4;
+      sizeCap(cap);
+      const maxPile = 14;
+      for (let i=0;i<cap.h.length;i++) {
+        // gentle accumulation (smooth silhouette, no per-tick pixel jumps)
+        const drift = 0.7 + (cap.bump[i]||0) * 1.2;
+        if (Math.random() < 0.025 * drift) cap.h[i] = (cap.h[i]||0) + Math.random()*0.7 * drift;
+        // occasional wind-carved dip
+        if (Math.random() < 0.004) cap.h[i] = Math.max(0, (cap.h[i]||0) - Math.random()*0.6);
+        // edges: snow falls off the sides (only from edges)
+        const edgeDist = Math.min(i, cap.h.length - 1 - i);
+        const edgeFade = Math.min(1, edgeDist / 18);
+        if (edgeDist < 18) {
+          const before = cap.h[i] || 0;
+          cap.h[i] = before * (0.82 + edgeFade * 0.18);
+          if (edgeDist < 5) {
+            const b2 = cap.h[i];
+            cap.h[i] *= 0.62;
+            const shed = b2 - cap.h[i];
+            const side = i < cap.h.length / 2 ? -1 : 1;
+            if (shed > 1.0 && Math.random() < 0.12) spawnFallingSnow(cap, i, shed, side);
+          }
+        }
+        // too much snow -> compress/slide (no particles onto window)
+        if (cap.h[i] > maxPile) {
+          cap.h[i] = maxPile - Math.random()*2.0 - (cap.n[i]||0)*1.2;
+        }
+        // small random slides for natural silhouette (no particles in middle)
+        if (cap.h[i] > 9 && Math.random() < 0.03) cap.h[i] *= 0.88 + Math.random()*0.08;
+        // smoothing but keep texture
+        if (i>0) cap.h[i] = cap.h[i]*0.72 + cap.h[i-1]*0.28;
+        if (i<cap.h.length-1) cap.h[i] = cap.h[i]*0.9 + cap.h[i+1]*0.1;
+      }
+      draw(cap);
+      if (cap.warmup > 0) cap.warmup--;
+    }
+  }
+  // warmup: build shape without visible particle burst
+  settle();
+  settle();
+  const timer = setInterval(settle, 2200);
+  // erase with mouse/touch (bigger radius)
+  function eraseAt(clientX, clientY) {
+    for (const cap of caps) {
+      const r = cap.c.getBoundingClientRect();
+      if (clientX < r.left-20 || clientX > r.right+20 || clientY < r.top-24 || clientY > r.bottom+20) continue;
+      const x = Math.floor(clientX - r.left);
+      const radius = 34;
+      for (let i=Math.max(0,x-radius); i<Math.min(cap.h.length,x+radius); i++) {
+        const dx = i-x;
+        const cut = Math.sqrt(Math.max(0, radius*radius - dx*dx));
+        cap.h[i] = Math.max(0, (cap.h[i]||0) - cut*0.85);
+      }
+      draw(cap);
+    }
+  }
+  let down=false;
+  window.addEventListener('pointerdown', (e)=>{ down=true; eraseAt(e.clientX,e.clientY); });
+  window.addEventListener('pointerup', ()=>{ down=false; });
+  window.addEventListener('pointermove', (e)=>{ if (down) eraseAt(e.clientX,e.clientY); else {
+    for (const cap of caps){ const r=cap.c.getBoundingClientRect(); if(e.clientX>=r.left-10&&e.clientX<=r.right+10&&e.clientY>=r.top-12&&e.clientY<=r.bottom+10){ eraseAt(e.clientX,e.clientY); break; } }
+  } });
+  void timer;
+}
+
+// apply saved palette early
+try { applyPalette(); } catch {}
+try { applyBackground(); } catch {}
+
+let notifyCtx = null;
+export function playNotifySound() {
+  if (document.hidden === false) return; // only when tab is in background
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!notifyCtx) notifyCtx = new AC();
+    if (notifyCtx.state === 'suspended') notifyCtx.resume().catch(() => {});
+    const now = notifyCtx.currentTime;
+    const osc = notifyCtx.createOscillator();
+    const gain = notifyCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.setValueAtTime(1175, now + 0.09);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(notifyCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  } catch { /* ignore */ }
+}

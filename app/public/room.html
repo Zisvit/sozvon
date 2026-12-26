@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ru" data-base="{{BASE}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="color-scheme" content="dark">
+  <title>Курилка — пульт комнаты</title>
+  <link rel="icon" href="{{BASE}}/icons/logo.svg" type="image/svg+xml">
+  <link rel="manifest" href="{{BASE}}/manifest.webmanifest">
+  <link rel="stylesheet" href="{{BASE}}/styles.css">
+</head>
+<body class="page page--room">
+  <a class="skip-link" href="#tiles">Перейти к участникам</a>
+  <div id="netBanner" class="banner banner--warn" role="status" hidden>Нет соединения с интернетом. Проверьте сеть.</div>
+  <div id="liveRegion" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="remoteAudio" hidden></div>
+
+  <header class="topbar topbar--room">
+    <a class="brand" href="{{BASE}}/host" aria-label="Курилка — на главную панель">
+      <span class="brand__mark" aria-hidden="true">
+        <img src="{{BASE}}/cigarette.png" alt="" width="28" height="28" class="brand__mark-img" loading="lazy" decoding="async">
+      </span>
+      <span class="brand__name">Курилка</span>
+      <span class="brand__tag">пульт Zisvit</span>
+    </a>
+    <div class="topbar__actions">
+      <span id="connPill" class="status-pill status-pill--connecting" data-tone="connecting" role="status" aria-live="polite"><span class="status-pill__dot" aria-hidden="true"></span><span class="status-pill__text">Подключение…</span></span>
+      <span id="netQuality" class="net-pill" data-quality="waiting" role="status" aria-live="polite" title="Задержка и качество связи"><span class="net-pill__dot" aria-hidden="true"></span><span id="netQualityText" class="net-pill__text">связь: …</span></span>
+      <span id="elapsed" class="elapsed" aria-label="Длительность звонка">00:00</span>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Настройки" aria-haspopup="dialog" aria-controls="settingsDialog" title="Настройки">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.08l-.13-.09a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.09.13a2 2 0 0 1 .08 2.1l-.09.15a2 2 0 0 1-1.74 1H4a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.08 2.1l-.09.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.09a2 2 0 0 1 2.1-.08l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.08l.13.09a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.09-.13a2 2 0 0 1-.08-2.1l.09-.15a2 2 0 0 1 1.74-1H20a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .08-2.1l.09-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.09a2 2 0 0 1-2.1.08l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button id="logoutBtn" class="btn btn--ghost btn--sm topbar__logout" type="button">Выйти</button>
+    </div>
+  </header>
+
+  <div id="connBanner" class="banner banner--warn" role="status" hidden>Соединение с сервером прервано. Переподключаемся…</div>
+
+  <main class="room-layout">
+    <div class="stage-column">
+    <section class="stage" aria-labelledby="stageTitle">
+      <div class="stage__head">
+        <div>
+          <h1 id="stageTitle" class="room-title">Комната</h1>
+          <p id="roomMeta" class="muted muted--sm">Участники появятся здесь</p>
+        </div>
+        <div class="stage__head-actions">
+          <button id="copyLinkBtnTop" class="btn btn--secondary btn--sm" type="button">
+            <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+            Копировать ссылку
+          </button>
+        </div>
+      </div>
+
+      <div id="audioBanner" class="banner banner--info banner--action" role="status" hidden>
+        <span>Браузер заблокировал звук. Нажмите, чтобы слышать участников.</span>
+        <button id="enableSoundBtn" class="btn btn--primary btn--sm" type="button">Включить звук</button>
+      </div>
+
+      <div id="tiles" class="tiles" role="list" aria-label="Участники звонка"></div>
+      <p id="emptyTilesNote" class="empty-note">Пока только вы — отправьте ссылку друзьям, чтобы начать звонок.</p>
+    </section>
+
+      <section class="card chat-card" aria-labelledby="chatTitle">
+        <div class="card__head card__head--tight">
+          <h2 id="chatTitle" class="card__title">Чат</h2>
+          <span id="typingNote" class="typing-note" aria-live="polite" hidden></span>
+          <div class="chat-head-right">
+            <span id="chatE2E" class="chat-e2e chat-e2e--inline" data-state="warn" title="Сквозное шифрование сообщений в браузере">E2E</span>
+            <span id="chatCount" class="count" aria-label="Количество сообщений">0</span>
+          </div>
+        </div>
+        <div id="chatLog" class="chat-log" aria-live="polite" aria-relevant="additions" aria-label="Сообщения чата"></div>
+        <p id="chatEmpty" class="empty-note empty-note--sm">Пусто</p>
+        <form id="chatForm" class="chat-form" autocomplete="off">
+          <input id="fileInput" type="file" multiple hidden aria-label="Выбрать файлы">
+          <button id="fileAttachBtn" class="btn btn--ghost btn--sm chat-attach" type="button" title="Прикрепить файл" aria-label="Прикрепить файл">
+            <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <label class="sr-only" for="chatInput">Сообщение</label>
+          <input id="chatInput" class="chat-input" type="text" maxlength="1000" placeholder="Сообщение…" enterkeyhint="send">
+          <button id="chatSendBtn" class="btn btn--secondary btn--sm chat-send" type="submit">Отправить</button>
+        </form>
+      </section>
+    </div>
+
+    <aside class="sidebar" aria-label="Управление комнатой">
+      <section class="card controls-card controls-card--slim" aria-labelledby="controlsTitle">
+        <div class="mic-row mic-row--compact">
+          <button id="micBtn" class="mic-btn" type="button" aria-pressed="false" aria-label="Выключить микрофон">
+            <svg class="icon icon--mic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+          </button>
+          <div class="mic-row__text">
+            <strong id="micStateLabel">Микрофон включён</strong>
+            <span id="micStateHint" class="muted muted--sm" hidden></span>
+          </div>
+          <button id="retryMicBtn" class="btn btn--secondary btn--sm" type="button" hidden>Вкл.</button>
+        </div>
+        <p id="micError" class="form-error" role="alert" hidden></p>
+        <div class="screen-share-block" aria-label="Трансляция экрана">
+          <div class="screen-share-row">
+            <button id="screenShareBtn" class="btn btn--secondary btn--sm screen-share-btn" type="button" aria-pressed="false" title="Показать экран">
+              <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="m8 21 4-4 4 4"/><path d="M12 17v4"/></svg>
+              <span id="screenShareLabel">Показать экран</span>
+            </button>
+            <button id="screenSettingsBtn" class="btn btn--ghost btn--sm screen-settings-btn" type="button" aria-expanded="false" aria-controls="screenSettingsPanel" title="Настройки трансляции экрана">
+              <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.08l-.13-.09a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.09.13a2 2 0 0 1 .08 2.1l-.09.15a2 2 0 0 1-1.74 1H4a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.08 2.1l-.09.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.09a2 2 0 0 1 2.1-.08l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.08l.13.09a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.09-.13a2 2 0 0 1-.08-2.1l.09-.15a2 2 0 0 1 1.74-1H20a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .08-2.1l.09-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.09a2 2 0 0 1-2.1.08l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span class="sr-only">Настройки экрана</span>
+            </button>
+            <button id="screenPreviewBtn" class="btn btn--ghost btn--sm screen-preview-btn" type="button" title="Показать передаваемое изображение на весь экран">
+              <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+              <span>На весь экран</span>
+            </button>
+          </div>
+          <div id="screenSettingsPanel" class="screen-settings" hidden>
+            <label class="screen-settings__row">
+              <span class="screen-settings__label">Качество</span>
+              <select id="screenQuality" class="screen-settings__select">
+                <option value="auto">Авто</option>
+                <option value="2160">2160p (4K)</option>
+                <option value="1440">1440p (QHD)</option>
+                <option value="1080">1080p (Full HD)</option>
+                <option value="720">720p (HD)</option>
+                <option value="480">480p (эконом)</option>
+              </select>
+            </label>
+            <label class="screen-settings__row">
+              <span class="screen-settings__label">FPS</span>
+              <select id="screenFps" class="screen-settings__select">
+                <option value="auto">Авто</option>
+                <option value="60">60 fps</option>
+                <option value="30">30 fps</option>
+                <option value="15">15 fps</option>
+                <option value="5">5 fps (эконом)</option>
+              </select>
+            </label>
+            <label class="screen-settings__row screen-settings__row--check">
+              <input id="screenAudioToggle" type="checkbox">
+              <span>Транслировать звук системы</span>
+            </label>
+            <label class="screen-settings__row screen-settings__row--check">
+              <input id="screenPreviewToggle" type="checkbox">
+              <span>Окно просмотра своего экрана</span>
+            </label>
+            <label class="screen-settings__row screen-settings__row--check">
+              <input id="autoAdaptToggle" type="checkbox" checked>
+              <span>Снижать качество при плохой связи</span>
+            </label>
+            <p class="muted muted--sm screen-settings__hint">Звук системы — при выборе вкладки/экрана с аудио (зависит от браузера). Качество/FPS применяются сразу (перезахват экрана); фактические значения зависят от источника захвата и браузера. Превью удобно для проверки потока; при захвате всего экрана внутри него будет «экран в экране».</p>
+          </div>
+          <p id="screenStatus" class="screen-status" aria-live="polite" title="Нажмите, чтобы настроить разрешение и FPS">Экран не транслируется</p>
+          <p id="screenError" class="form-error" role="alert" hidden></p>
+        </div>
+        <div id="netMetrics" class="net-metrics" aria-label="Метрики связи">
+          <span class="net-metric"><span class="net-metric__k">PING</span><span id="mRtt" class="net-metric__v">0 ms</span></span>
+          <span class="net-metric"><span class="net-metric__k">JIT</span><span id="mJit" class="net-metric__v">0 ms</span></span>
+          <span class="net-metric"><span class="net-metric__k">LOSS</span><span id="mLoss" class="net-metric__v">0%</span></span>
+          <span class="net-metric"><span class="net-metric__k">IN</span><span id="mIn" class="net-metric__v">0 kbps</span></span>
+          <span class="net-metric"><span class="net-metric__k">OUT</span><span id="mOut" class="net-metric__v">0 kbps</span></span>
+        </div>
+      </section>
+
+      <section class="card requests-card requests-card--slim" aria-labelledby="requestsTitle">
+        <div class="card__head card__head--tight">
+          <h2 id="requestsTitle" class="card__title">Заявки</h2>
+          <span id="pendingCount" class="count" aria-label="Количество заявок">0</span>
+        </div>
+        <ul id="pendingList" class="requests" aria-live="polite"></ul>
+        <p id="pendingEmpty" class="empty-note empty-note--sm">Нет заявок</p>
+      </section>
+
+      <section class="card link-card link-card--compact" aria-labelledby="linkTitle">
+        <div class="link-row">
+          <input id="roomLink" class="copyrow__input" type="text" readonly spellcheck="false" aria-label="Ссылка для гостей">
+          <button id="copyLinkBtn" class="btn btn--secondary btn--sm" type="button">Копия</button>
+          <button id="qrBtn" class="btn btn--ghost btn--sm" type="button" title="QR-код ссылки для телефона">QR</button>
+        </div>
+      </section>
+
+      <button id="endRoomBtn" class="btn btn--danger btn--block btn--sm" type="button">Завершить</button>
+    </aside>
+  </main>
+
+  
+  <dialog id="settingsDialog" class="modal modal--compact" aria-labelledby="settingsDialogTitle">
+    <div class="modal__body">
+      <div class="modal__head">
+        <h2 id="settingsDialogTitle">Настройки</h2>
+        <button id="settingsCloseBtn" class="icon-btn" type="button" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="settings-list" aria-label="Настройки">
+        <div class="profile-settings" aria-label="Профиль">
+          <span class="setting-toggle__label">Профиль</span>
+          <div class="profile-row">
+            <label class="avatar-pick" for="avatarInput" title="Загрузить аватарку">
+              <img id="avatarPreview" class="avatar-pick__img" alt="Аватар" hidden>
+              <span id="avatarFallback" class="avatar-pick__fallback" aria-hidden="true">Z</span>
+              <input id="avatarInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+            </label>
+            <div class="profile-fields">
+              <input id="profileNameInput" class="chat-input profile-name-input" type="text" maxlength="32" placeholder="Никнейм (для гостей)">
+              <div class="profile-actions">
+                <button id="avatarRemoveBtn" class="btn btn--ghost btn--sm" type="button">Убрать аватар</button>
+                <button id="profileSaveBtn" class="btn btn--secondary btn--sm" type="button">Сохранить</button>
+              </div>
+            </div>
+          </div>
+          <p class="muted muted--sm profile-hint">Никнейм и аватар запоминаются на этом устройстве.</p>
+        </div>
+        <label class="setting-toggle" for="noiseToggle">
+          <span class="setting-toggle__label">Шумоподавление</span>
+          <span class="switch">
+            <input id="noiseToggle" type="checkbox" role="switch" checked>
+            <span class="switch__track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <label class="setting-toggle" for="autoAcceptToggle">
+          <span class="setting-toggle__label">Автоприём</span>
+          <span class="switch">
+            <input id="autoAcceptToggle" type="checkbox" role="switch">
+            <span class="switch__track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <label class="setting-toggle" for="liteModeToggle">
+          <span class="setting-toggle__label">Лёгкий режим</span>
+          <span class="switch">
+            <input id="liteModeToggle" type="checkbox" role="switch">
+            <span class="switch__track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <div class="setting-toggle setting-toggle--stack">
+          <span class="setting-toggle__label">Палитра</span>
+          <div class="palette-picker" id="palettePicker" aria-label="Палитра интерфейса">
+            <button type="button" class="palette-swatch" data-palette="graphite" title="Графит" aria-label="Графит"></button>
+            <button type="button" class="palette-swatch" data-palette="amber" title="Янтарь" aria-label="Янтарь"></button>
+            <button type="button" class="palette-swatch" data-palette="ocean" title="Океан" aria-label="Океан"></button>
+            <button type="button" class="palette-swatch" data-palette="forest" title="Лес" aria-label="Лес"></button>
+            <button type="button" class="palette-swatch" data-palette="rose" title="Роза" aria-label="Роза"></button>
+          </div>
+        </div>
+
+        <div class="setting-toggle setting-toggle--stack">
+          <span class="setting-toggle__label">Фон</span>
+          <div class="bg-presets" id="bgPresets">
+            <button type="button" class="btn btn--ghost" data-bg="default">По умолчанию</button>
+            <button type="button" class="btn btn--ghost" data-bg="aurora">Аврора</button>
+            <button type="button" class="btn btn--ghost" data-bg="sunset">Закат</button>
+            <button type="button" class="btn btn--ghost" data-bg="space">Космос</button>
+          </div>
+          <div class="bg-custom-row">
+            <input id="bgColorInput" class="field__input" type="color" value="#0b1020" aria-label="Цвет фона">
+            <button id="bgColorApply" class="btn btn--secondary" type="button">Цвет</button>
+            <label class="btn btn--secondary btn--file" for="bgImageInput">Картинка<input id="bgImageInput" type="file" accept="image/*" hidden></label>
+            <button id="bgResetBtn" class="btn btn--ghost" type="button">Сброс</button>
+          </div>
+          <div id="bgPreview" class="bg-preview" aria-hidden="true"></div>
+          <p class="muted muted--sm">Фон сохраняется на этом устройстве. Можно выбрать картинку или цвет.</p>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="confirmEnd" class="modal" aria-labelledby="confirmEndTitle">
+    <form method="dialog" class="modal__body">
+      <h2 id="confirmEndTitle">Завершить звонок?</h2>
+      <p class="muted">Все гости будут отключены, а ссылка перестанет работать. Это действие нельзя отменить.</p>
+      <div class="modal__actions">
+        <button class="btn btn--ghost" value="cancel" type="submit">Остаться</button>
+        <button id="confirmEndBtn" class="btn btn--danger" value="confirm" type="submit">Завершить звонок</button>
+      </div>
+    </form>
+  </dialog>
+
+  <section id="endedView" class="ended card" role="alert" hidden>
+    <div class="ended__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><path d="m2 2 20 20"/></svg>
+    </div>
+    <h2 id="endedTitle">Звонок завершён</h2>
+    <p id="endedText" class="muted"></p>
+    <div class="ended__actions">
+      <a id="endedPrimary" class="btn btn--primary" href="{{BASE}}/host">Создать новую комнату</a>
+      <button id="endedReconnect" class="btn btn--secondary" type="button" hidden>Переподключиться</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="qrDialog" class="modal modal--compact" aria-labelledby="qrDialogTitle">
+    <div class="modal__body">
+      <div class="modal__head">
+        <h2 id="qrDialogTitle">QR-код приглашения</h2>
+        <button id="qrCloseBtn" class="icon-btn" type="button" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="qr-box"><img id="qrImg" alt="QR-код ссылки в комнату"><p id="qrUrl" class="qr-url"></p></div>
+    </div>
+  </dialog>
+  <script src="{{BASE}}/qrcode.js"></script>
+  <script type="module" src="{{BASE}}/room.js"></script>
+  <div id="screenPreviewFloat" class="screen-preview-float" hidden>
+    <video id="screenPreviewVideo" autoplay playsinline muted disablepictureinpicture aria-label="Превью вашего экрана"></video>
+    <span class="screen-preview-float__label">Ваш экран · нажмите для полного экрана</span>
+    <button id="screenPreviewClose" class="screen-preview-float__close" type="button" aria-label="Скрыть превью">&times;</button>
+  </div>
+</body>
+</html>
