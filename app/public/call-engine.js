@@ -29,7 +29,7 @@ export class CallEngine {
     this.role = role;
     this.token = token;
     this.guestName = guestName;
-    this.roomId = roomId || '';
+    this.roomId = roomId || null;
     this.listeners = new Set();
     if (typeof onEvent === 'function') this.listeners.add(onEvent);
 
@@ -51,7 +51,6 @@ export class CallEngine {
     this.phase = role === 'host' ? 'host' : 'idle';
     this.inCall = false;
     this.awaitingAttach = false;
-    this.roomId = null;
     this.maxParticipants = 4;
     this.iceServers = [];
     this.pending = [];
@@ -501,9 +500,17 @@ export class CallEngine {
       } else {
         this.send({ type: 'guest.join', token: this.token, roomId: this.roomId || '', name: this.guestName });
       }
-    } else if (this.phase === 'inCall' && this.resumeToken) {
-      this.resuming = true;
-      this.send({ type: 'guest.resume', resumeToken: this.resumeToken });
+    } else if (this.phase === 'inCall') {
+      const rt = this.resumeToken || this._loadResumeToken();
+      if (rt) {
+        this.resumeToken = rt;
+        this.resuming = true;
+        this.send({ type: 'guest.resume', resumeToken: rt });
+      } else {
+        // no resume token left — fallback to fresh join
+        this.phase = 'pending';
+        this.send({ type: 'guest.join', token: this.token, roomId: this.roomId || '', name: this.guestName });
+      }
     }
   }
 
