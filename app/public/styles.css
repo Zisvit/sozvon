@@ -2560,7 +2560,7 @@ html[data-lite="1"] .topbar { box-shadow: none !important; }
 
 /* generic tighten */
 .btn--sm{min-height:40px;padding:6px 10px}
-.btn--block{min-height:42px}
+.btn--block{min-height:44px}
 #endRoomBtn{margin-top:-2px}
 .banner{padding:8px 12px}
 #connBanner{margin:0 auto 6px;max-width:1280px}
