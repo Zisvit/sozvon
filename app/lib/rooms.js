@@ -106,7 +106,7 @@ export class RoomManager {
           token: r.token,
           ownerId: r.ownerId || null,
           createdAt: r.createdAt,
-          active: !!r.active,
+          active: true,
           maxParticipants: r.maxParticipants,
         })),
       };
