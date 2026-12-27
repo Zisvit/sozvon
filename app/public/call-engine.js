@@ -22,7 +22,7 @@ const ENDED_TEXT = {
   resume_expired: 'Соединение прервалось, сессия истекла. Войдите в комнату снова.',
 };
 
-const GUEST_RECONNECT_WINDOW_MS = 27000;
+const GUEST_RECONNECT_WINDOW_MS = 120000; // 2 min: пережить сеть/деплой; полный reload дополнительно резюмится по токену
 
 export class CallEngine {
   constructor({ role, token = '', guestName = '', roomId = '', onEvent = null } = {}) {

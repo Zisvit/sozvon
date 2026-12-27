@@ -25,7 +25,7 @@
       <span class="brand__tag">гость</span>
     </a>
     <div class="topbar__actions">
-      <span id="callTopbar" style="display:contents" hidden>
+      <span id="callTopbar" class="display-contents" hidden>
         <span id="netQuality" class="net-pill" data-quality="waiting" role="status" aria-live="polite" title="Задержка и качество связи"><span class="net-pill__dot" aria-hidden="true"></span><span id="netQualityText" class="net-pill__text">связь: …</span></span>
       </span>
       <button id="settingsBtn" class="icon-btn" type="button" aria-label="Настройки" title="Настройки">
@@ -56,7 +56,7 @@
         <button id="joinSubmit" class="btn btn--primary btn--block btn--lg" type="submit">Попросить доступ</button>
       </form>
       <div id="openRoomsBlock" class="open-rooms" hidden>
-        <p class="muted muted--sm" style="margin:10px 0 6px">Или войдите в открытую комнату:</p>
+        <p class="muted muted--sm mt-10 mb-6">Или войдите в открытую комнату:</p>
         <div id="openRoomsList" class="open-rooms__list"></div>
       </div>
       <p class="hint"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg> Микрофон запросим только после того, как Zisvit вас впустит.</p>
@@ -254,8 +254,8 @@
             <button type="button" class="palette-swatch" data-palette="ocean" title="Океан" aria-label="Океан"></button>
             <button type="button" class="palette-swatch" data-palette="forest" title="Лес" aria-label="Лес"></button>
             <button type="button" class="palette-swatch" data-palette="rose" title="Роза" aria-label="Роза"></button>
-            <button type="button" class="palette-swatch" data-palette="custom" title="Свой цвет" aria-label="Свой цвет" style="background:conic-gradient(#f44,#fd0,#4f4,#4df,#44f,#f4f,#f44)"></button>
-            <label class="muted muted--sm" style="display:inline-flex;align-items:center;gap:8px;margin-left:4px">RGB <input id="paletteColor" type="color" value="#bdbdbd" style="width:42px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent"></label>
+            <button type="button" class="palette-swatch palette-swatch--custom" data-palette="custom" title="Свой цвет" aria-label="Свой цвет"></button>
+            <label class="muted muted--sm palette-rgb-label">RGB <input id="paletteColor" type="color" value="#bdbdbd" class="palette-color-input"></label>
           </div>
         </div>
         <label class="setting-toggle"><span class="setting-toggle__label">Лёгкий режим</span><input id="liteModeToggle" class="setting-toggle__input" type="checkbox"></label>
@@ -288,15 +288,15 @@
           <input id="layoutChatHeight" type="hidden" value="260">
           <input id="layoutStageHeight" type="hidden" value="420">
         </div>
-        <div class="suggestion-block" style="margin-top:12px">
-          <p class="muted muted--sm" style="margin:0 0 6px">Предложение по сайту</p>
-          <textarea id="suggestionText" class="chat-input" rows="3" maxlength="500" placeholder="Что улучшить?" style="width:100%;resize:vertical"></textarea>
-          <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+        <div class="suggestion-block mt-12">
+          <p class="muted muted--sm mb-6">Предложение по сайту</p>
+          <textarea id="suggestionText" class="chat-input chat-input--full" rows="3" maxlength="500" placeholder="Что улучшить?"></textarea>
+          <div class="row-flex mt-8">
             <button id="suggestionSendBtn" class="btn btn--secondary btn--sm" type="button">Отправить</button>
             <span id="suggestionStatus" class="muted muted--sm" aria-live="polite"></span>
           </div>
         </div>
-        <div class="setting-toggle setting-toggle--stack" style="margin-top:10px">
+        <div class="setting-toggle setting-toggle--stack mt-10">
           <span class="setting-toggle__label">Фон</span>
           <div class="bg-presets" id="bgPresets">
             <button type="button" class="btn btn--ghost btn--sm" data-bg="default">По умолчанию</button>
@@ -314,27 +314,27 @@
         </div>
 
         <div class="settings-divider"></div>
-        <p class="settings-section-title" style="margin:10px 0 6px">Профиль</p>
-        <div class="profile-settings" style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px">
+        <p class="settings-section-title mt-10 mb-6">Профиль</p>
+        <div class="profile-settings">
           <div class="avatar-pick-wrap">
-            <button id="guestAvatarPickSettings" class="avatar-pick" type="button" title="Загрузить аватарку" style="width:64px;height:64px;border-radius:50%;overflow:hidden;padding:0">
-              <span id="guestAvatarPreviewSettings" class="avatar-pick__fallback" aria-hidden="true" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center">?</span>
+            <button id="guestAvatarPickSettings" class="avatar-pick" type="button" title="Загрузить аватарку" class-extra-avatar-pick--lg>
+              <span id="guestAvatarPreviewSettings" class="avatar-pick__fallback avatar-pick__fallback--fill" aria-hidden="true">?</span>
             </button>
             <input id="guestAvatarFileSettings" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
           </div>
-          <div class="profile-settings__fields" style="flex:1;min-width:0">
-            <label class="field field--compact" style="display:flex;flex-direction:column;gap:4px">
+          <div class="profile-settings__fields">
+            <label class="field field--compact field--stack">
               <span class="field__label">Имя</span>
               <input id="guestNameSettings" class="field__input" type="text" maxlength="40" placeholder="Ваше имя">
             </label>
-            <div class="profile-settings__actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <div class="profile-settings__actions">
               <button id="guestProfileSave" class="btn btn--ghost btn--sm" type="button">Сохранить</button>
               <button id="guestAvatarRemoveSettings" class="btn btn--ghost btn--sm" type="button">Убрать аватар</button>
             </div>
           </div>
         </div>
 
-        <div class="setting-toggle setting-toggle--stack source-box" style="margin-top:12px">
+        <div class="setting-toggle setting-toggle--stack source-box mt-12">
           <span class="setting-toggle__label">Исходный код</span>
           <div class="source-box__meta">
             <span id="sourceCommit" class="source-box__commit">sozvon</span>

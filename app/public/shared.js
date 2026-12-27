@@ -1042,8 +1042,8 @@ function ensureEditorBar() {
   bar.className = 'layout-editor-bar';
   bar.innerHTML = `
     <div class="layout-editor-bar__inner">
-      <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%">
-        <strong style="font-size:13px">Редактор</strong>
+      <div class="layout-editor-bar__head">
+        <strong class="layout-editor-bar__title">Редактор</strong>
         <button type="button" class="btn btn--ghost btn--sm" data-layout-action="hide" aria-label="Свернуть">_</button>
       </div>
       <span class="muted muted--sm">Тяните блоки за верх. Тяните за угол — размер.</span>
