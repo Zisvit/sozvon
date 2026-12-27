@@ -24,6 +24,7 @@ import {
   api,
   isLiteMode, setLiteMode, getSnowCapsEnabled, setSnowCapsEnabled, getCompactMode, setCompactMode, getBigText, setBigText,
   getPalette, setPalette, getCustomAccent, setCustomAccent,
+  applyBackground, setBackground,
   initLayoutControls,
 } from './shared.js';
 import { CallEngine } from './call-engine.js';
@@ -1093,6 +1094,32 @@ function initSettings() {
   syncPaletteUi();
   palettePicker?.addEventListener('click', (e) => { const btn = e.target.closest('[data-palette]'); if(!btn) return; const val = btn.getAttribute('data-palette'); if(val==='custom'){ try{paletteColor?.click();}catch{} setPalette('custom'); syncPaletteUi(); return;} if(val){ setPalette(val); syncPaletteUi(); }});
   paletteColor?.addEventListener('input', () => { setCustomAccent(paletteColor.value); setPalette('custom'); syncPaletteUi(); });
+
+  // background
+  const bgPresets = document.getElementById('bgPresets');
+  const bgColorInput = document.getElementById('bgColorInput');
+  const bgColorApply = document.getElementById('bgColorApply');
+  const bgImageInput = document.getElementById('bgImageInput');
+  const bgResetBtn = document.getElementById('bgResetBtn');
+  bgPresets?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-bg]'); if (!btn) return;
+    const v = btn.getAttribute('data-bg');
+    if (v === 'default') setBackground({ mode:'default', value:'' });
+    else setBackground({ mode:'preset', value:v });
+    toast('Фон применён', 'ok');
+  });
+  bgColorApply?.addEventListener('click', () => { setBackground({ mode:'color', value: bgColorInput?.value || '#0b1020' }); toast('Цвет фона применён', 'ok'); });
+  bgImageInput?.addEventListener('change', async () => {
+    const file = bgImageInput.files && bgImageInput.files[0];
+    if (!file) return;
+    try {
+      const data = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload=()=>resolve(String(r.result||'')); r.onerror=()=>reject(new Error('read')); r.readAsDataURL(file); });
+      setBackground({ mode:'image', value:data });
+      toast('Фон-картинка применён', 'ok');
+    } catch { toast('Не удалось загрузить картинку', 'error'); }
+    finally { bgImageInput.value=''; }
+  });
+  bgResetBtn?.addEventListener('click', () => { setBackground({ mode:'default', value:'' }); toast('Фон сброшен', 'info'); });
 
   // profile/avatar
   syncGuestProfileUI();
