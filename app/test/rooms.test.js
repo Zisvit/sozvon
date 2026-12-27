@@ -123,14 +123,23 @@ test('guestResume and host grace timeout', async () => {
   const host = makeClient(true);
   rooms.hostAttach(host);
   const guest = makeClient();
-  rooms.guestJoin(guest, { token: room.token, name: 'Боря' });
+  const avatar = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w==';
+  rooms.guestJoin(guest, { token: room.token, name: 'Боря', avatar });
+  const joinedPeer = host.last('join.request');
+  assert.equal(joinedPeer.avatar, undefined); // avatar не светится в join.request
   rooms.hostDecide(host, { requestId: guest.last('join.pending').requestId, accept: true });
-  const resumeToken = guest.last('join.accepted').resumeToken;
+  const accepted = guest.last('join.accepted');
+  const resumeToken = accepted.resumeToken;
+  const peerJoined = host.last('peer.joined').peer;
+  assert.equal(peerJoined.avatar, avatar);
   rooms.disconnect(guest);
   const again = makeClient();
   rooms.guestResume(again, { resumeToken });
-  assert.equal(again.last('join.accepted').resumed, true);
-  assert.notEqual(again.last('join.accepted').resumeToken, resumeToken);
+  const resumed = again.last('join.accepted');
+  assert.equal(resumed.resumed, true);
+  assert.notEqual(resumed.resumeToken, resumeToken);
+  const rejoined = host.messages.filter((m) => m.type === 'peer.joined').at(-1).peer;
+  assert.equal(rejoined.avatar, avatar);
 
   rooms.disconnect(host);
   assert.equal(guest.last('room.closed') || again.last('room.closed') || host.last('room.closed'), undefined);
