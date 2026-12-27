@@ -37,6 +37,9 @@ export class RoomManager {
     this._loadState();
     this._sweepTimer = setInterval(() => this.sweep(), 60_000);
     this._sweepTimer.unref?.();
+    // Периодический autosave: комнаты/состояние переживают техработы и рестарты.
+    this._autosaveTimer = setInterval(() => this._saveState(), 30_000);
+    this._autosaveTimer.unref?.();
   }
 
   sweep(now = Date.now()) {
