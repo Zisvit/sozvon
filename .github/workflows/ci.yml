@@ -6,7 +6,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,5 +14,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run check
-      - run: npm test
+      - name: Syntax check
+        run: npm run check
+      - name: Unit/integration tests
+        run: npm test
+      - name: Install Playwright Chromium
+        run: npx --yes playwright@1.58.2 install --with-deps chromium
+      - name: Frontend smoke
+        env:
+          PLAYWRIGHT_CORE: playwright-core
+        run: npx --yes -p playwright-core@1.58.2 node scripts/smoke.mjs
