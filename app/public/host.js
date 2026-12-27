@@ -168,8 +168,8 @@ function renderSuggestions() {
       h('article', { class: 'room-row' },
         h('div', { class: 'room-row__main' },
           h('div', { class: 'room-row__title' }, item.name || 'Аноним'),
-          h('p', { class: 'muted muted--sm', style: 'white-space:pre-wrap;margin:6px 0 0' }, item.text || ''),
-          h('p', { class: 'muted muted--sm', style: 'margin:6px 0 0' }, meta),
+          h('p', { class: 'muted muted--sm suggestion-text' }, item.text || ''),
+          h('p', { class: 'muted muted--sm suggestion-meta' }, meta),
         ),
         h('div', { class: 'room-row__actions' }, delBtn),
       )
@@ -303,7 +303,7 @@ if (els.createRoomBtn) {
 if (els.publicCreateRoomBtn) {
   els.publicCreateRoomBtn.addEventListener('click', async () => {
     els.publicCreateRoomBtn.disabled = true; els.publicCreateRoomBtn.setAttribute('aria-busy', 'true');
-    try { await createRoom({ maxParticipants: Number(els.publicRoomLimitSelect?.value || 4), admin: false, persistent: !!document.getElementById('publicRoomPersistent')?.checked }); }
+    try { await createRoom({ maxParticipants: Number(els.publicRoomLimitSelect?.value || 4), admin: false, persistent: !!document.getElementById('publicRoomPersistent')?.checked, open: !!document.getElementById('publicRoomOpen')?.checked }); }
     catch { toast('Нет связи с сервером. Попробуйте ещё раз.', 'error'); }
     finally { els.publicCreateRoomBtn.disabled = false; els.publicCreateRoomBtn.removeAttribute('aria-busy'); if (myRoom) { els.publicCreateRoomBtn.disabled = true; } }
   });

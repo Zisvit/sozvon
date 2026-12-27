@@ -70,6 +70,19 @@ export function h(tag, attrs = {}, ...children) {
     else if (key === 'checked') el.checked = Boolean(value);
     else if (key.startsWith('on') && typeof value === 'function') {
       el.addEventListener(key.slice(2).toLowerCase(), value);
+    } else if (key === 'style' && typeof value === 'object') {
+      Object.assign(el.style, value);
+    } else if (key === 'style' && typeof value === 'string') {
+      // Avoid setAttribute('style', ...) which breaks strict CSP.
+      value.split(';').forEach((part) => {
+        const i = part.indexOf(':');
+        if (i < 0) return;
+        const prop = part.slice(0, i).trim();
+        const val = part.slice(i + 1).trim();
+        if (!prop) return;
+        const jsProp = prop.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        try { el.style[jsProp] = val; } catch {}
+      });
     } else if (value === true) {
       el.setAttribute(key, '');
     } else {
