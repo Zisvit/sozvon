@@ -90,6 +90,7 @@ export class RoomManager {
           tokenHash: crypto.createHash('sha256').update(String(r.token), 'utf8').digest(),
           ownerId: typeof r.ownerId === 'string' ? r.ownerId : null,
           persistent: !!r.persistent,
+          open: !!r.open,
           createdAt: typeof r.createdAt === 'number' ? r.createdAt : now,
           maxParticipants: Number.isInteger(r.maxParticipants) ? r.maxParticipants : this.config.maxParticipants,
           chatHistory: [],
@@ -190,6 +191,7 @@ export class RoomManager {
             token: r.token,
             ownerId: r.ownerId || null,
             persistent: !!r.persistent,
+            open: !!r.open,
             createdAt: r.createdAt,
             active: true,
             maxParticipants: r.maxParticipants,
@@ -678,6 +680,7 @@ export class RoomManager {
       peer: this.guestPublic(participant),
     });
     this.sendHostState(room);
+    this._saveState();
     this.log(`guest joined ${participant.id}`);
   }
 
@@ -813,6 +816,8 @@ export class RoomManager {
       } catch {}
     }
     room.participants.clear();
+    clearTimeout(room.host.graceTimer);
+    room.host.graceTimer = null;
     if (room.host.client) {
       const hc = room.host.client;
       this.meta.set(hc, { role: 'idle' });
