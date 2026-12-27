@@ -83,7 +83,7 @@ export function loadConfig(env = process.env) {
   const maxRoomAgeMs = parseIntStrict(env.MAX_ROOM_AGE_MS, 12 * 60 * 60 * 1000, 'MAX_ROOM_AGE_MS', 60_000, 7 * 24 * 60 * 60 * 1000);
   const maintenanceFile = String(env.MAINTENANCE_FILE ?? './data/maintenance.on').trim();
   const maintenanceMode = String(env.MAINTENANCE_MODE ?? '').trim() === '1' || String(env.MAINTENANCE_MODE ?? '').trim().toLowerCase() === 'true';
-  const sourceRepoUrl = String(env.SOURCE_REPO_URL ?? '').trim();
+  const sourceRepoUrl = String(env.SOURCE_REPO_URL ?? '').trim() || 'https://github.com/zisvit/sozvon';
   return {
     hostPassword,
     sessionSecret,

@@ -870,7 +870,11 @@ async function loadSourceInfo() {
     const commit = $('#sourceCommit');
     if (commit) commit.textContent = `sozvon · ${data.branch || 'main'}${data.commit ? ' · ' + data.commit : ''}`;
     const link = $('#sourceRepoLink');
-    if (link && data.url) { link.href = data.url; link.hidden = false; link.textContent = 'Открыть репозиторий ↗'; }
+    if (link) {
+      const url = (data.url && /^https?:/i.test(data.url)) ? data.url : link.getAttribute('href');
+      if (url && /^https?:/i.test(url)) { link.href = url; link.hidden = false; link.textContent = 'Открыть репозиторий ↗'; }
+      else { link.hidden = true; }
+    }
     const ver = $('#settingsVersion');
     if (ver) ver.textContent = `v${data.version || '?'}${data.commit ? ` (${data.commit})` : ''}`;
   } catch { /* ignore */ }
