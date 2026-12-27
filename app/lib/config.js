@@ -101,7 +101,7 @@ export function loadConfig(env = process.env) {
     pendingTimeoutMs,
     guestResumeMs,
     hostGraceMs,
-    sessionTtlMs: 12 * 60 * 60 * 1000,
+    sessionTtlMs: 7 * 24 * 60 * 60 * 1000, // 7 days
     turnTtlSec: 3600,
     livekitUrl,
     livekitPublicUrl,

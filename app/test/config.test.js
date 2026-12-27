@@ -40,7 +40,7 @@ test('loadConfig defaults match spec', () => {
   assert.equal(c.port, 18090);
   assert.equal(c.host, '127.0.0.1');
   assert.equal(c.cookieSecure, true);
-  assert.equal(c.sessionTtlMs, 43200000);
+  assert.equal(c.sessionTtlMs, 7 * 24 * 60 * 60 * 1000);
   assert.equal(c.turnTtlSec, 3600);
   assert.equal(loadConfig({ ...ENV, COOKIE_SECURE: 'false' }).cookieSecure, false);
 });

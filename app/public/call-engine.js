@@ -262,6 +262,10 @@ export class CallEngine {
         this.setupSpeakingDetector(stream);
         if (this.sfuMode && this.sfu) {
           try { await this.sfu.setMicrophoneEnabled(!this.self.muted); } catch (e) { console.warn('[sfu] publish mic', e); }
+        } else {
+          for (const peer of this.peers.values()) {
+            if (peer.pc) this._syncTracksToPeer(peer, peer.pc);
+          }
         }
         this.emitLocal();
         return true;
