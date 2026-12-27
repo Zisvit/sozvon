@@ -46,12 +46,6 @@ export class RoomManager {
 
   sweep(now = Date.now()) {
     for (const room of [...this.rooms.values()]) {
-      if (!room.active) {
-        this.log(`room swept (inactive) ${room.id}`);
-        this.rooms.delete(room.id);
-        this._saveState();
-        continue;
-      }
       // Комнаты не удаляем автоматически — только явным действием пользователя.
       // (persistent/обычные остаются видимыми в интерфейсе до "Завершить/Удалить".)
       void now;

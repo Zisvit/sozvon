@@ -182,6 +182,15 @@ test('maxParticipants limit and invalid link', () => {
   assert.equal(g2.closed.code, 4003);
 });
 
+test('sweep does not delete active rooms', () => {
+  const rooms = makeRooms();
+  const room = rooms.createRoom(4, { ownerId: 'u1', persistent: false });
+  assert.ok(rooms.rooms.get(room.id));
+  rooms.sweep(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  assert.ok(rooms.rooms.get(room.id), 'room must survive sweep');
+  assert.equal(rooms.listRooms().length, 1);
+});
+
 test('hostEnd ends session for everyone but keeps room', () => {
   const rooms = makeRooms();
   const room = rooms.createRoom();
