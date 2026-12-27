@@ -1074,10 +1074,18 @@ try{initLayoutControls();}catch{}
 
 async function loadGuestVersion() {
   const el = document.getElementById('appVersion');
-  if (!el) return;
+  const sv = document.getElementById('settingsVersion');
+  const sc = document.getElementById('sourceCommit');
+  const sr = document.getElementById('sourceRepoLink');
   try {
     const { res, data } = await api('/api/version');
-    if (res.ok && data?.version) el.textContent = `v${data.version}${data.commit ? ` (${data.commit})` : ''}`;
+    if (res.ok && data?.version) {
+      const v = `v${data.version}${data.commit ? ` (${data.commit})` : ''}`;
+      if (el) el.textContent = v;
+      if (sv) sv.textContent = v;
+      if (sc) sc.textContent = data.commit || 'sozvon';
+    }
+    if (res.ok && data?.repo && sr) sr.href = data.repo;
   } catch { /* ignore */ }
 }
 loadGuestVersion();

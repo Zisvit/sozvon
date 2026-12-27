@@ -3649,3 +3649,12 @@ html[data-compact="1"] .stage { gap: 8px; }
 .chat-log { resize: vertical; overflow: auto; min-height: 140px; max-height: 70vh; }
 .screen-shell { resize: vertical; overflow: hidden; min-height: 140px; }
 .tile__media { resize: both; }
+
+/* color inputs */
+.palette-rgb__input, input[type="color"].field__input, #bgColorInput {
+  width: 44px; min-width: 44px; height: 36px; padding: 2px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2);
+  cursor: pointer; flex: 0 0 auto;
+}
+.palette-rgb { display: inline-flex; align-items: center; gap: 8px; }
+.palette-rgb__label { font-size: 12px; color: var(--muted); }
