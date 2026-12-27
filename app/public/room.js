@@ -963,7 +963,7 @@ if (screenSettingsBtn && screenSettingsPanel) {
     screenSettingsPanel.hidden = !open;
     screenSettingsBtn.setAttribute('aria-expanded', String(open));
   };
-  screenSettingsBtn.addEventListener('click', toggleScreenSettings);
+  screenSettingsBtn?.addEventListener('click', toggleScreenSettings);
   screenStatusEl?.addEventListener('click', toggleScreenSettings);
 }
 const syncScreenPrefs = async () => {
@@ -1076,7 +1076,7 @@ settingsDialog?.addEventListener('click', (e) => {
 
 if (autoAcceptToggle) {
   autoAcceptToggle.checked = autoAccept;
-  autoAcceptToggle.addEventListener('change', () => {
+  autoAcceptToggle?.addEventListener('change', () => {
     autoAccept = !!autoAcceptToggle.checked;
     localStorage.setItem('sozvon.autoAccept', autoAccept ? '1' : '0');
     autoAcceptToggle.setAttribute('aria-checked', String(autoAccept));
@@ -1094,7 +1094,7 @@ if (liteModeToggle) {
     liteModeToggle.setAttribute('aria-checked', String(on));
   };
   syncLite();
-  liteModeToggle.addEventListener('change', () => {
+  liteModeToggle?.addEventListener('change', () => {
     const on = setLiteMode(!!liteModeToggle.checked);
     liteModeToggle.setAttribute('aria-checked', String(on));
     syncLite();
@@ -1113,19 +1113,19 @@ if (liteModeToggle) {
 const snowCapsToggle = $('#snowCapsToggle');
 if (snowCapsToggle) {
   const sync = () => { const on = getSnowCapsEnabled(); snowCapsToggle.checked = on; snowCapsToggle.setAttribute('aria-checked', String(on)); };
-  snowCapsToggle.addEventListener('change', () => { setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); toast(snowCapsToggle.checked ? 'Снег на панелях включён (обнови страницу для полного эффекта)' : 'Снег на панелях выключен', 'info'); });
+  snowCapsToggle?.addEventListener('change', () => { setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); toast(snowCapsToggle.checked ? 'Снег на панелях включён (обнови страницу для полного эффекта)' : 'Снег на панелях выключен', 'info'); });
   sync();
 }
 const compactModeToggle = $('#compactModeToggle');
 if (compactModeToggle) {
   const sync = () => { const on = getCompactMode(); compactModeToggle.checked = on; compactModeToggle.setAttribute('aria-checked', String(on)); };
-  compactModeToggle.addEventListener('change', () => { setCompactMode(!!compactModeToggle.checked); sync(); });
+  compactModeToggle?.addEventListener('change', () => { setCompactMode(!!compactModeToggle.checked); sync(); });
   sync();
 }
 const bigTextToggle = $('#bigTextToggle');
 if (bigTextToggle) {
   const sync = () => { const on = getBigText(); bigTextToggle.checked = on; bigTextToggle.setAttribute('aria-checked', String(on)); };
-  bigTextToggle.addEventListener('change', () => { setBigText(!!bigTextToggle.checked); sync(); });
+  bigTextToggle?.addEventListener('change', () => { setBigText(!!bigTextToggle.checked); sync(); });
   sync();
 }
 
@@ -1141,7 +1141,7 @@ if (palettePicker) {
     });
   };
   syncPalette();
-  palettePicker.addEventListener('click', (e) => {
+  palettePicker?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-palette]');
     if (!btn) return;
     setPalette(btn.dataset.palette);
@@ -1329,7 +1329,7 @@ $('#enableSoundBtn')?.addEventListener('click', () => {
 });
 
 if (endedReconnect) {
-  endedReconnect.addEventListener('click', () => location.reload());
+  endedReconnect?.addEventListener('click', () => location.reload());
 }
 
 $('#logoutBtn')?.addEventListener('click', async () => {

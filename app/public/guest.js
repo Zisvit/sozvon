@@ -850,16 +850,16 @@ function handleJoinSubmit() {
   startJoinWithName(name, { manual: true });
 }
 
-joinForm.addEventListener('submit', (event) => {
+joinForm?.addEventListener('submit', (event) => {
   event.preventDefault();
   handleJoinSubmit();
 });
 
-nameInput.addEventListener('input', () => {
+nameInput?.addEventListener('input', () => {
   if (!joinError.hidden) setJoinError('');
 });
 
-cancelJoinBtn.addEventListener('click', () => {
+cancelJoinBtn?.addEventListener('click', () => {
   if (engine) {
     try { engine.cancelJoin(); } catch (err) { console.error('cancel failed', err); }
     try { engine._clearResumeToken?.(); } catch {}
@@ -871,7 +871,7 @@ cancelJoinBtn.addEventListener('click', () => {
   nameInput.focus();
 });
 
-leaveBtn.addEventListener('click', () => {
+leaveBtn?.addEventListener('click', () => {
   try { engine?._clearResumeToken?.(); } catch {}
   stopEngine();
   showEntry({ clearError: true });
@@ -880,14 +880,14 @@ leaveBtn.addEventListener('click', () => {
   nameInput.focus();
 });
 
-endedRetryBtn.addEventListener('click', () => {
+endedRetryBtn?.addEventListener('click', () => {
   stopEngine();
   showEntry({ clearError: true });
   announce('Введите имя, чтобы попробовать снова');
   nameInput.focus();
 });
 
-enableSoundBtn.addEventListener('click', () => {
+enableSoundBtn?.addEventListener('click', () => {
   if (engine) engine.unlockAudio();
 });
 
@@ -897,7 +897,7 @@ if (screenSettingsBtn && screenSettingsPanel) {
     screenSettingsPanel.hidden = !open;
     screenSettingsBtn.setAttribute('aria-expanded', String(open));
   };
-  screenSettingsBtn.addEventListener('click', toggleScreenSettings);
+  screenSettingsBtn?.addEventListener('click', toggleScreenSettings);
   screenStatusEl?.addEventListener('click', toggleScreenSettings);
 }
 const syncScreenPrefs = async () => {

@@ -426,19 +426,19 @@ function initSettings() {
   if (snowCapsToggle) {
     const sync = () => { const on = getSnowCapsEnabled(); snowCapsToggle.checked = on; snowCapsToggle.setAttribute('aria-checked', String(on)); };
     sync();
-    snowCapsToggle.addEventListener('change', () => { setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); location.reload(); });
+    snowCapsToggle?.addEventListener('change', () => { setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); location.reload(); });
   }
   const compactModeToggle = $('#compactModeToggle');
   if (compactModeToggle) {
     const sync = () => { const on = getCompactMode(); compactModeToggle.checked = on; compactModeToggle.setAttribute('aria-checked', String(on)); };
     sync();
-    compactModeToggle.addEventListener('change', () => { setCompactMode(!!compactModeToggle.checked); sync(); });
+    compactModeToggle?.addEventListener('change', () => { setCompactMode(!!compactModeToggle.checked); sync(); });
   }
   const bigTextToggle = $('#bigTextToggle');
   if (bigTextToggle) {
     const sync = () => { const on = getBigText(); bigTextToggle.checked = on; bigTextToggle.setAttribute('aria-checked', String(on)); };
     sync();
-    bigTextToggle.addEventListener('change', () => { setBigText(!!bigTextToggle.checked); sync(); });
+    bigTextToggle?.addEventListener('change', () => { setBigText(!!bigTextToggle.checked); sync(); });
   }
   const palettePicker = $('#palettePicker');
   const paletteColor = $('#paletteColor');
