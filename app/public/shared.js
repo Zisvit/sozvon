@@ -1,7 +1,43 @@
 export const BASE = document.documentElement.dataset.base || '';
 
+// Cross-browser: replaceChildren is missing in older Safari/Firefox ESR.
+if (typeof Element !== 'undefined' && !Element.prototype.replaceChildren) {
+  Element.prototype.replaceChildren = function replaceChildren(...nodes) {
+    while (this.firstChild) this.removeChild(this.firstChild);
+    this.append(...nodes);
+  };
+  if (typeof DocumentFragment !== 'undefined' && !DocumentFragment.prototype.replaceChildren) {
+    DocumentFragment.prototype.replaceChildren = Element.prototype.replaceChildren;
+  }
+}
+
+// Cross-browser: replaceChildren (Safari < 14 / old browsers)
+if (!Element.prototype.replaceChildren) {
+  Element.prototype.replaceChildren = function (...nodes) {
+    while (this.lastChild) this.removeChild(this.lastChild);
+    this.append(...nodes);
+  };
+  if (typeof DocumentFragment !== 'undefined' && !DocumentFragment.prototype.replaceChildren) {
+    DocumentFragment.prototype.replaceChildren = function (...nodes) {
+      while (this.lastChild) this.removeChild(this.lastChild);
+      this.append(...nodes);
+    };
+  }
+}
+
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+// Cross-browser: <dialog> fallback (very old browsers)
+if (typeof HTMLDialogElement !== 'undefined') {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new Event('close')); };
+  }
+}
 
 export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, Number(value) || 0));

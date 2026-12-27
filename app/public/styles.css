@@ -1646,7 +1646,7 @@ input[type="range"]:focus-visible {
 .modal {
   width: min(92vw, 430px);
   max-width: min(92vw, 430px);
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0;
@@ -2594,7 +2594,7 @@ html[data-lite="1"] body { background-image: none !important; }
 
 /* ===== Viewport-fit + settings dialog ===== */
 html,body.page--room{height:100%}
-body.page--room{min-height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.page--room{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 body.page--room .topbar{flex:0 0 auto;width:100%}
 body.page--room #connBanner{flex:0 0 auto}
 body.page--room .room-layout{flex:1 1 auto;min-height:0;width:100%;overflow:hidden;align-items:stretch}
@@ -2757,7 +2757,7 @@ html[data-lite="1"] .snow-cap, body.lite-mode .snow-cap{display:none !important}
 /* zoom/200% resilience */
 html{overflow-x:hidden}
 body{max-width:100%;overflow-x:hidden}
-body.page--room{min-height:100dvh !important;height:auto !important;overflow-x:hidden !important;overflow-y:auto !important}
+body.page--room{min-height:100vh !important;min-height:100dvh !important;height:auto !important;overflow-x:hidden !important;overflow-y:auto !important}
 body.page--room .room-layout, body.page--room .call-layout{min-width:0;max-width:100%}
 body.page--room .stage-column{overflow:visible !important;min-width:0}
 body.page--room .sidebar{overflow:visible !important;min-width:0}
@@ -3263,9 +3263,9 @@ body::before{opacity:.035}
 }
 
 /* Modal: safe on small screens */
-.modal{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.modal{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .modal__head{position:sticky;top:0;background:linear-gradient(180deg, rgba(24,24,24,0.92), rgba(24,24,24,0.78));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:10px 0;margin:-2px 0 10px;z-index:2}
-#settingsDialog.modal{max-height:calc(100dvh - 16px) !important}
+#settingsDialog.modal{max-height:calc(100vh - 16px) !important;max-height:calc(100dvh - 16px) !important}
 #settingsDialog .modal__body{padding:16px 18px 20px}
 .profile-row{align-items:center !important;gap:12px}
 .profile-fields{min-width:0;flex:1 1 180px}

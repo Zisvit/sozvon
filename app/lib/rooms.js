@@ -203,7 +203,7 @@ export class RoomManager {
     };
     this.rooms.set(room.id, room);
     this.log(`room created ${room.id} max=${max} owner=${ownerId ? 'yes' : 'admin'} persistent=${room.persistent ? 'yes' : 'no'}`);
-    this._scheduleSave();
+    this._saveState();
     return room;
   }
 
@@ -687,7 +687,7 @@ export class RoomManager {
     room.host.state = { muted: false, speaking: false, screen: false };
     room.chatHistory = [];
     this.log(`room session ended ${room.id} reason=${reason} persistent=yes`);
-    this._scheduleSave();
+    this._saveState();
   }
 
   closeRoom(room, reason) {
@@ -730,7 +730,7 @@ export class RoomManager {
       room.host.online = false;
     }
     this.log(`room closed ${room.id} reason=${reason}`);
-    this._scheduleSave();
+    this._saveState();
   }
 
   signal(client, msg) {
