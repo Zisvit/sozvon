@@ -565,7 +565,7 @@ function renderPending(pending) {
   }
 }
 
-function setChatE2EStatus(ok, note) {
+function setChatE2EStatus(ok, note = '') {
   if (!chatE2E) return;
   chatE2E.textContent = note;
   chatE2E.dataset.state = ok ? 'ok' : 'warn';

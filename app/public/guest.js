@@ -562,7 +562,7 @@ function stopEngine() {
   try { old.stop(); } catch (err) { console.error('engine stop failed', err); }
 }
 
-function setChatE2EStatus(ok, note) {
+function setChatE2EStatus(ok, note = '') {
   if (!chatE2E) return;
   chatE2E.textContent = note;
   chatE2E.dataset.state = ok ? 'ok' : 'warn';
@@ -800,9 +800,9 @@ function bindEngine(inst) {
   });
 }
 
-function startJoinWithName(name) {
+function startJoinWithName(name, { manual = false } = {}) {
   setJoinError('');
-  _autoRejoinTried = false;
+  if (manual) _autoRejoinTried = false;
   try { setProfile({ name }); } catch {}
   stopEngine();
   const inst = new CallEngine({ role: 'guest', token, guestName: name, roomId: openRoomId || '' });
@@ -847,7 +847,7 @@ function handleJoinSubmit() {
     nameInput.focus();
     return;
   }
-  startJoinWithName(name);
+  startJoinWithName(name, { manual: true });
 }
 
 joinForm.addEventListener('submit', (event) => {
@@ -1019,8 +1019,12 @@ if (!token && !isPublicJoin && !isOpenJoin) {
   loadOpenRooms();
 } else if (hasGuestResume()) {
   // Auto-resume after hard reload (Ctrl+F5) to avoid dropping from the call.
+  // Small delay lets server process the old WS close before we send guest.resume.
   const savedName = (() => { try { return (getProfile().name || '').trim(); } catch { return ''; } })() || 'Гость';
-  startJoinWithName(savedName);
+  showWaiting(savedName);
+  setWaitingError('');
+  waitingStatus.textContent = 'Восстанавливаем подключение…';
+  setTimeout(() => startJoinWithName(savedName), 700);
 } else {
   showEntry({ clearError: true });
   if (isPublicJoin || isOpenJoin || !token) loadOpenRooms();

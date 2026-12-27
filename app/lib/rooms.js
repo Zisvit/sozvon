@@ -702,18 +702,33 @@ export class RoomManager {
       const e = r.resumeEntries.get(key);
       if (e) { room = r; entry = e; break; }
     }
+    // Race: old WS close not processed yet, participant still active with same resume hash.
+    if (!room || !entry) {
+      for (const r of this.rooms.values()) {
+        for (const p of r.participants.values()) {
+          if (p.resumeTokenHash === key) { room = r; entry = { peerId: p.id, name: p.name, state: p.state || { muted:false,speaking:false,screen:false }, active:true }; break; }
+        }
+        if (entry) break;
+      }
+    }
     if (!room || !entry) {
       this.resumeFailed(client);
       return;
     }
-    if (!entry) {
-      this.resumeFailed(client);
-      return;
+    if (!entry.active) {
+      clearTimeout(entry.timer);
+      room.resumeEntries.delete(key);
+    } else {
+      // replace active stale client
+      const oldP = room.participants.get(entry.peerId);
+      if (oldP && oldP.client && oldP.client !== client) {
+        const oldClient = oldP.client;
+        this.meta.set(oldClient, { role: 'idle' });
+        try { oldClient.close(4005, 'resumed'); } catch {}
+      }
     }
-    clearTimeout(entry.timer);
-    room.resumeEntries.delete(key);
     this._saveState();
-    if (room.participants.size >= room.maxParticipants - 1) {
+    if (!entry.active && room.participants.size >= room.maxParticipants - 1) {
       this.resumeFailed(client);
       return;
     }
