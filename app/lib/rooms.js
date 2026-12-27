@@ -46,7 +46,12 @@ export class RoomManager {
 
   sweep(now = Date.now()) {
     for (const room of [...this.rooms.values()]) {
-      if (!room.active) { this.rooms.delete(room.id); continue; }
+      if (!room.active) {
+        this.log(`room swept (inactive) ${room.id}`);
+        this.rooms.delete(room.id);
+        this._saveState();
+        continue;
+      }
       // Комнаты не удаляем автоматически — только явным действием пользователя.
       // (persistent/обычные остаются видимыми в интерфейсе до "Завершить/Удалить".)
       void now;
@@ -701,6 +706,7 @@ export class RoomManager {
 
   hostEnd(client) {
     const room = this.assertHost(client);
+    this.log(`host.end requested ${room.id}`);
     // Не удаляем комнату по нажатию "Завершить звонок" — только завершаем сессию.
     // Полное удаление — явным действием "Удалить комнату".
     this.endRoomSession(room, 'host_ended');
@@ -747,6 +753,7 @@ export class RoomManager {
 
   closeRoom(room, reason) {
     if (!room || !this.rooms.has(room.id)) return;
+    this.log(`room closed ${room.id} reason=${reason} persistent=${room.persistent ? 'yes' : 'no'}`);
     this.rooms.delete(room.id);
     clearTimeout(room.host.graceTimer);
     for (const req of room.pending.values()) {
