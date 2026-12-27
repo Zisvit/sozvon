@@ -251,8 +251,8 @@ function renderNetQuality(stats) {
   const label = qualityLabel(q);
   const peers = (typeof stats?.peers === 'number' ? stats.peers : 0);
   text.textContent = (q === 'offline' || q === 'waiting' || q === 'connecting')
-    ? `связь: ${label}${hasRtt ? ` · ${rtt}` : ''}`
-    : `пинг ${rtt} · ${label}`;
+    ? `связь: ${label}`
+    : `связь: ${label}`;
   setMetric('#mRtt', stats?.rttMs, 'rtt', (v) => `${Math.round(v)} ms`);
   setMetric('#mJit', stats?.jitterMs, 'jitter', (v) => `${Math.round(v)} ms`);
   setMetric('#mLoss', stats?.lossPct, 'loss', (v) => `${v}%`);
