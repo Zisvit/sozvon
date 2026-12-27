@@ -170,9 +170,12 @@
       </section>
 
       <section class="card link-card link-card--compact" aria-labelledby="linkTitle">
-        <div class="link-row">
-          <input id="roomLink" class="copyrow__input" type="text" readonly spellcheck="false" aria-label="Ссылка для гостей">
-          <button id="copyLinkBtn" class="btn btn--secondary btn--sm" type="button">Копия</button>
+        <div class="card__head card__head--tight">
+          <h2 id="linkTitle" class="card__title">Ссылка гостя</h2>
+        </div>
+        <input id="roomLink" class="copyrow__input" type="text" readonly spellcheck="false" aria-label="Ссылка для гостей">
+        <div class="link-row link-row--actions">
+          <button id="copyLinkBtn" class="btn btn--secondary btn--sm" type="button">Скопировать</button>
           <button id="qrBtn" class="btn btn--ghost btn--sm" type="button" title="QR-код ссылки для телефона">QR</button>
         </div>
       </section>
