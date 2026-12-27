@@ -556,6 +556,7 @@ function ensureCallUi(inst) {
 function stopEngine() {
   fileShare?.clear?.();
   fileShare = null;
+  stopNetStats();
   const old = engine;
   engine = null;
   if (!old) return;

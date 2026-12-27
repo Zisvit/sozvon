@@ -554,10 +554,6 @@ export class RoomManager {
       this.decline(client, 'full');
       return;
     }
-    if (room.pending.size >= MAX_PENDING) {
-      this.decline(client, 'busy');
-      return;
-    }
     const requestId = randomId('r_');
     const guestId = randomId('p_');
     const req = {
@@ -571,6 +567,10 @@ export class RoomManager {
     // Open room: admit immediately (no host approval needed).
     if (room.open) {
       this.acceptGuest(room, req);
+      return;
+    }
+    if (room.pending.size >= MAX_PENDING) {
+      this.decline(client, 'busy');
       return;
     }
     req.timer = setTimeout(() => this.handlePendingTimeout(room, requestId), this.config.pendingTimeoutMs);
