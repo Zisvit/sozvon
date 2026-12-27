@@ -1073,7 +1073,7 @@ function syncGuestProfileUI() {
     if (prev) {
       prev.replaceChildren();
       if (av) { const img=document.createElement('img'); img.src=av; img.alt=''; img.className='avatar__photo'; img.style.width='100%'; img.style.height='100%'; img.style.objectFit='cover'; prev.appendChild(img); }
-      else { prev.textContent = initials(name || '?'); prev.className = `avatar-pick__fallback avatar--c${colorIndex(name || 'guest')}`; }
+      else { prev.textContent = initials(name || '?'); prev.className = `avatar-pick__fallback avatar-pick__fallback--fill avatar--c${colorIndex(name || 'guest')}`; }
     }
   } catch {}
 }
