@@ -949,7 +949,7 @@ export function playNotifySound() {
 const LAYOUT_KEY = 'sozvon.layout.v3';
 const LAYOUT_DEFAULT = {
   preset: 'classic', showChat: true, showScreen: true, showMetrics: true, swap: false,
-  sidebarWidth: 0, chatHeight: 0, stageHeight: 0, sidebarHeight: 0, stack: false, editMode: false,
+  sidebarWidth: 0, chatHeight: 0, chatWidth: 0, stageHeight: 0, stageWidth: 0, sidebarHeight: 0, stack: false, editMode: false,
   order: { stage: 1, chat: 2, sidebar: 3 }
 };
 export function getLayoutPrefs() {
@@ -990,11 +990,15 @@ export function applyLayoutPrefs(prefs = getLayoutPrefs()) {
   }
   if (stage) {
     stage.style.order = String(p.order.stage ?? 1);
-    stage.style.minHeight = p.stageHeight ? `${Math.max(180, Math.min(1200, Number(p.stageHeight)))}px` : '';
+    stage.style.minHeight = p.stageHeight ? `${Math.max(180, Math.min(1400, Number(p.stageHeight)))}px` : '';
+    stage.style.width = p.stageWidth ? `${Math.max(260, Math.min(1600, Number(p.stageWidth)))}px` : '';
+    stage.style.maxWidth = p.stageWidth ? '100%' : '';
   }
   if (chat) {
     chat.style.order = String(p.order.chat ?? 2);
-    chat.style.height = p.chatHeight ? `${Math.max(140, Math.min(1200, Number(p.chatHeight)))}px` : '';
+    chat.style.height = p.chatHeight ? `${Math.max(140, Math.min(1400, Number(p.chatHeight)))}px` : '';
+    chat.style.width = p.chatWidth ? `${Math.max(260, Math.min(1600, Number(p.chatWidth)))}px` : '';
+    chat.style.maxWidth = p.chatWidth ? '100%' : '';
   }
   document.documentElement.classList.toggle('layout-edit', !!p.editMode);
 }
@@ -1065,12 +1069,12 @@ function bindResizeHandle(el, handle, key) {
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    if (key === 'stage') setLayoutPrefs({ stageHeight: Math.max(180, Math.min(1200, Math.round(start.h + dy))) });
-    if (key === 'chat') setLayoutPrefs({ chatHeight: Math.max(140, Math.min(1200, Math.round(start.h + dy))) });
+    if (key === 'stage') setLayoutPrefs({ stageHeight: Math.max(180, Math.min(1400, Math.round(start.h + dy))), stageWidth: Math.max(260, Math.min(1600, Math.round(start.w + dx))) });
+    if (key === 'chat') setLayoutPrefs({ chatHeight: Math.max(140, Math.min(1400, Math.round(start.h + dy))), chatWidth: Math.max(260, Math.min(1600, Math.round(start.w + dx))) });
     if (key === 'sidebar') {
       const p = getLayoutPrefs();
-      const nextW = p.swap ? Math.round(start.sidebarW - dx) : Math.round(start.sidebarW + dx);
-      setLayoutPrefs({ sidebarWidth: Math.max(260, Math.min(720, nextW)), sidebarHeight: Math.max(180, Math.min(1200, Math.round(start.h + dy))) });
+      const nextW = p.swap ? Math.round((start.sidebarW || start.w) - dx) : Math.round((start.sidebarW || start.w) + dx);
+      setLayoutPrefs({ sidebarWidth: Math.max(260, Math.min(900, nextW)), sidebarHeight: Math.max(180, Math.min(1400, Math.round(start.h + dy))) });
     }
   });
   const end = () => { start = null; syncLayoutControls(); };
@@ -1190,10 +1194,10 @@ export function initLayoutControls() {
     if (!btn) return;
     const preset = btn.getAttribute('data-layout-preset');
     const patch = { preset, stack: preset === 'stack' };
-    if (preset === 'classic') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:320, chatHeight:260, stageHeight:420, sidebarHeight:0 });
-    if (preset === 'focus-screen') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:300, chatHeight:200, stageHeight:560, sidebarHeight:0 });
-    if (preset === 'focus-chat') Object.assign(patch, { showChat:true, showScreen:false, showMetrics:false, swap:true, sidebarWidth:320, chatHeight:520, stageHeight:280, sidebarHeight:0 });
-    if (preset === 'stack') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:320, chatHeight:280, stageHeight:360, sidebarHeight:0 });
+    if (preset === 'classic') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:320, chatHeight:260, stageHeight:420, sidebarHeight:0, chatWidth:0, stageWidth:0 });
+    if (preset === 'focus-screen') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:300, chatHeight:200, stageHeight:560, sidebarHeight:0, chatWidth:0, stageWidth:0 });
+    if (preset === 'focus-chat') Object.assign(patch, { showChat:true, showScreen:false, showMetrics:false, swap:true, sidebarWidth:320, chatHeight:520, stageHeight:280, sidebarHeight:0, chatWidth:0, stageWidth:0 });
+    if (preset === 'stack') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:320, chatHeight:280, stageHeight:360, sidebarHeight:0, chatWidth:0, stageWidth:0 });
     setLayoutPrefs(patch); syncLayoutControls();
   });
 
