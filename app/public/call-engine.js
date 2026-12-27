@@ -1095,8 +1095,12 @@ export class CallEngine {
       el = document.createElement('audio');
       el.autoplay = true;
       el.playsInline = true;
+      el.muted = false;
+      el.setAttribute('autoplay', '');
+      el.setAttribute('playsinline', '');
       el.dataset.peerId = peer.id;
       el.dataset.kind = kind;
+      el.addEventListener('loadedmetadata', () => { try { el.play().catch(() => {}); } catch {} });
       container.appendChild(el);
       peer[key] = el;
     }
@@ -1111,23 +1115,27 @@ export class CallEngine {
       t.onended = () => {
         try { merged.removeTrack(t); } catch {}
       };
+      t.onunmute = () => { try { el.play().catch(() => {}); } catch {} this.refreshAudioBlocked(); };
     }
     for (const t of merged.getTracks()) { if (t.readyState === 'ended') { try { merged.removeTrack(t); } catch {} } }
     if (el.srcObject !== merged) el.srcObject = merged;
-    try {
-      const p = el.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => this.refreshAudioBlocked()).catch(() => {
-          this.audioBlocked = true;
-          this.emit('audio', { blocked: true });
-        });
-      } else {
-        this.refreshAudioBlocked();
+    const playNow = () => {
+      try {
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => this.refreshAudioBlocked()).catch(() => {
+            this.audioBlocked = true;
+            this.emit('audio', { blocked: true });
+          });
+        } else {
+          this.refreshAudioBlocked();
+        }
+      } catch {
+        this.audioBlocked = true;
+        this.emit('audio', { blocked: true });
       }
-    } catch {
-      this.audioBlocked = true;
-      this.emit('audio', { blocked: true });
-    }
+    };
+    playNow();
   }
 
   attachRemoteAudio(peer, stream, track = null) {
