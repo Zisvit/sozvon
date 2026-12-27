@@ -81,6 +81,7 @@ const chatInput = $('#chatInput');
 const chatE2E = $('#chatE2E');
 const autoAcceptToggle = $('#autoAcceptToggle');
 let autoAccept = localStorage.getItem('sozvon.autoAccept') === '1';
+const autoApprovedIds = new Set();
 
 const screenShareBtn = $('#screenShareBtn');
 const screenShareLabel = $('#screenShareLabel');
@@ -740,7 +741,10 @@ function bindEngineEvents(instance) {
         if (autoAccept && Array.isArray(detail.pending) && detail.pending.length) {
           stopRingtone();
           for (const req of detail.pending) {
-            if (req?.requestId) engine?.decide(req.requestId, true);
+            if (req?.requestId && !autoApprovedIds.has(req.requestId)) {
+              autoApprovedIds.add(req.requestId);
+              engine?.decide(req.requestId, true);
+            }
           }
         }
         if (tiles) tiles.render();
@@ -748,15 +752,21 @@ function bindEngineEvents(instance) {
       case 'join-request':
         if (autoAccept && detail.requestId) {
           stopRingtone();
-          engine?.decide(detail.requestId, true);
-          toast(`${detail.name || 'Гость'}: заявка принята автоматически.`, 'ok');
+          if (!autoApprovedIds.has(detail.requestId)) {
+            autoApprovedIds.add(detail.requestId);
+            engine?.decide(detail.requestId, true);
+            toast(`${detail.name || 'Гость'}: заявка принята автоматически.`, 'ok');
+          }
         } else {
           notifyJoinRequest(detail.name || 'Гость', detail.requestId || '');
         }
         break;
-      case 'server-error':
-        toast(detail.message || 'Ошибка сервера', 'error');
+      case 'server-error': {
+        const msg = detail.message || 'Ошибка сервера';
+        if (autoAccept && /заявк/i.test(msg) && /не найд/i.test(msg)) break;
+        toast(msg, 'error');
         break;
+      }
       case 'chat-message':
         appendChatMessage(detail);
         break;
