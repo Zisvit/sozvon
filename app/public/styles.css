@@ -3537,13 +3537,7 @@ html[data-lite="1"] .topbar::after{
   .suggestion-form__row{flex-direction:column}
 }
 
-/* Palette affects main panels */
-.card, .panel, .stage, .sidebar, .modal, .topbar, .auth-card, .join-card, .waiting-card, .room-card {
-  background-color: color-mix(in srgb, var(--surface) 88%, rgba(10,10,10,0.65));
-  border-color: var(--line);
-}
-.topbar { background-color: color-mix(in srgb, var(--bg-2) 82%, rgba(10,10,10,0.5)); }
-body { background: radial-gradient(1200px 700px at 20% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%), linear-gradient(180deg, var(--bg), var(--bg-2)); }
+
 
 /* mobile polish */
 @media (max-width: 720px) {
@@ -3571,13 +3565,7 @@ body { background: radial-gradient(1200px 700px at 20% -10%, color-mix(in srgb, 
   .tile { min-height: 120px; }
 }
 
-/* Palette affects main panels (subtle) */
-.card, .panel, .stage, .modal__body, .auth-card, .join-card, .waiting-card, .room-card, .chat-card, .controls-card {
-  border-color: color-mix(in srgb, var(--line) 70%, color-mix(in srgb, var(--accent) 30%, transparent));
-}
-.topbar {
-  border-bottom-color: color-mix(in srgb, var(--line) 65%, color-mix(in srgb, var(--accent) 35%, transparent));
-}
+
 
 /* chat context menu */
 .chat-msg { position: relative; cursor: pointer; }
