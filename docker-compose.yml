@@ -2,7 +2,10 @@ name: voice-call
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        APP_COMMIT: ${APP_COMMIT:-}
     init: true
     restart: unless-stopped
     stop_grace_period: 15s
