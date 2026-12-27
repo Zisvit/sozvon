@@ -886,17 +886,10 @@ export class RoomManager {
     this.broadcastOthers(room, from, { type: 'peer.state', peerId: from, ...state });
   }
 
-  chat(client, msg) {
+  _chatSender(client) {
     const room = this.roomForClient(client);
     const m = this.meta.get(client);
-    if (!room || !m) {
-      throw new RoomError('FORBIDDEN', 'Недостаточно прав');
-    }
-    const now = Date.now();
-    const times = (m.chatTimes || []).filter((t) => now - t < 10_000);
-    if (times.length >= 8) throw new RoomError('RATE_LIMITED', 'Слишком много сообщений, подождите');
-    times.push(now);
-    m.chatTimes = times;
+    if (!room || !m) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
     let fromId;
     let fromName;
     if (m.role === 'host') {
@@ -911,12 +904,42 @@ export class RoomManager {
     } else {
       throw new RoomError('FORBIDDEN', 'Недостаточно прав');
     }
+    return { room, fromId, fromName };
+  }
+
+  chat(client, msg) {
+    const { room, fromId, fromName } = this._chatSender(client);
     const text = String(msg.text || '').trim().slice(0, 1000);
     if (!text) throw new RoomError('INVALID_MESSAGE', 'Пустое сообщение');
-    const out = { type: 'chat.message', from: fromId, name: fromName, text, at: Date.now() };
-    room.chatHistory.push({ from: fromId, name: fromName, text, at: out.at });
+    const out = { type: 'chat.message', id: randomId('m'), from: fromId, name: fromName, text, at: Date.now() };
+    room.chatHistory.push({ id: out.id, from: fromId, name: fromName, text, at: out.at });
     if (room.chatHistory.length > 50) room.chatHistory.splice(0, room.chatHistory.length - 50);
     this.broadcastRoom(room, out);
+  }
+
+  chatEdit(client, msg) {
+    const { room, fromId } = this._chatSender(client);
+    const id = String(msg.id || '');
+    const text = String(msg.text || '').trim().slice(0, 1000);
+    if (!id) throw new RoomError('INVALID_MESSAGE', 'Некорректный id');
+    if (!text) throw new RoomError('INVALID_MESSAGE', 'Пустое сообщение');
+    const item = room.chatHistory.find((m) => m && m.id === id);
+    if (!item) throw new RoomError('NOT_FOUND', 'Сообщение не найдено');
+    if (item.from !== fromId) throw new RoomError('FORBIDDEN', 'Можно редактировать только свои сообщения');
+    item.text = text;
+    item.editedAt = Date.now();
+    this.broadcastRoom(room, { type: 'chat.updated', id, text, editedAt: item.editedAt });
+  }
+
+  chatDelete(client, msg) {
+    const { room, fromId } = this._chatSender(client);
+    const id = String(msg.id || '');
+    if (!id) throw new RoomError('INVALID_MESSAGE', 'Некорректный id');
+    const idx = room.chatHistory.findIndex((m) => m && m.id === id);
+    if (idx < 0) throw new RoomError('NOT_FOUND', 'Сообщение не найдено');
+    if (room.chatHistory[idx].from !== fromId) throw new RoomError('FORBIDDEN', 'Можно удалять только свои сообщения');
+    room.chatHistory.splice(idx, 1);
+    this.broadcastRoom(room, { type: 'chat.deleted', id });
   }
 
   file(client, msg) {

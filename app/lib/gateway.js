@@ -45,6 +45,13 @@ export function validateMessage(raw) {
     case 'chat.send':
       if (!isStr(raw.text, 1, 1000)) return { ok: false, error: 'Сообщение должно быть от 1 до 1000 символов' };
       return { ok: true, msg: { type: raw.type, text: raw.text.trim() } };
+    case 'chat.edit':
+      if (!isStr(raw.id, 1, 64)) return { ok: false, error: 'Некорректный id сообщения' };
+      if (!isStr(raw.text, 1, 1000)) return { ok: false, error: 'Сообщение должно быть от 1 до 1000 символов' };
+      return { ok: true, msg: { type: raw.type, id: raw.id, text: raw.text.trim() } };
+    case 'chat.delete':
+      if (!isStr(raw.id, 1, 64)) return { ok: false, error: 'Некорректный id сообщения' };
+      return { ok: true, msg: { type: raw.type, id: raw.id } };
     case 'file.start': {
       if (!isStr(raw.id, 8, 40) || !/^[A-Za-z0-9_-]+$/.test(raw.id)) return { ok: false, error: 'Некорректный идентификатор файла' };
       if (!isStr(raw.name, 1, 120) || /[\\/\x00-\x1f\x7f]/.test(raw.name)) return { ok: false, error: 'Некорректное имя файла' };
@@ -239,6 +246,12 @@ export class Gateway {
         break;
       case 'chat.send':
         this.rooms.chat(client, msg);
+        break;
+      case 'chat.edit':
+        this.rooms.chatEdit(client, msg);
+        break;
+      case 'chat.delete':
+        this.rooms.chatDelete(client, msg);
         break;
       case 'file.start':
       case 'file.chunk':

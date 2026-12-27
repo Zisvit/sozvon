@@ -255,6 +255,7 @@ let inCall = false;
 let chatTotal = 0;
 let chatKey = null;
 let chatKeyRaw = '';
+let chatEditId = null;
 
 const CONN_COPY = {
   online: { tone: 'live', label: 'На связи', banner: false },
@@ -527,36 +528,78 @@ function fmtTime(ts) {
   }
 }
 
+function chatMsgEl(id) {
+  if (!id || !chatLog) return null;
+  return chatLog.querySelector(`[data-msg-id="${CSS.escape(String(id))}"]`);
+}
+function setChatEditMode(id, text = '') {
+  chatEditId = id || null;
+  if (chatInput) { chatInput.value = text || ''; chatInput.focus(); }
+  const btn = chatForm?.querySelector('button[type="submit"], .chat__send');
+  if (btn) btn.textContent = chatEditId ? 'Сохранить' : 'Отправить';
+}
+async function copyTextSafe(text) {
+  try { await navigator.clipboard.writeText(text); toast('Скопировано'); return true; }
+  catch { try { const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Скопировано'); return true; } catch { toast('Не удалось скопировать','error'); return false; } }
+}
 async function appendChatMessage(msg) {
   if (!chatLog) return;
   const name = (msg && msg.name) ? String(msg.name) : 'Участник';
-  let text = (msg && msg.text) ? String(msg.text) : '';
+  const rawText = (msg && msg.text) ? String(msg.text) : '';
+  let text = rawText;
   const self = !!(msg && msg.self);
+  const msgId = (msg && msg.id) ? String(msg.id) : '';
   if (isE2EPayload(text)) {
-    if (chatKey) {
-      try { text = await decryptChat(chatKey, text); }
-      catch { text = '[не удалось расшифровать сообщение]'; }
-    } else {
-      text = '[зашифрованное сообщение: нет ключа]';
-    }
+    if (chatKey) { try { text = await decryptChat(chatKey, text); } catch { text = '[не удалось расшифровать сообщение]'; } }
+    else { text = '[зашифрованное сообщение: нет ключа]'; }
   }
-  const row = h(
-    'article',
-    { class: `chat-msg${self ? ' chat-msg--self' : ''}` },
-    h(
-      'div',
-      { class: 'chat-msg__meta' },
-      h('span', { class: 'chat-msg__name' }, self ? 'Вы' : name),
-      h('span', { class: 'chat-msg__time' }, fmtTime(msg?.at)),
+  const actions = h('div', { class: 'chat-msg__actions' });
+  actions.appendChild(h('button', { type:'button', class:'chat-msg__action', 'data-action':'copy' }, 'Копировать'));
+  if (self && msgId) {
+    actions.appendChild(h('button', { type:'button', class:'chat-msg__action', 'data-action':'edit' }, 'Изменить'));
+    actions.appendChild(h('button', { type:'button', class:'chat-msg__action chat-msg__action--danger', 'data-action':'delete' }, 'Удалить'));
+  }
+  const row = h('article', { class:`chat-msg${self ? ' chat-msg--self' : ''}`, 'data-msg-id': msgId, 'data-self': self ? '1':'0' },
+    h('div', { class:'chat-msg__meta' },
+      h('span', { class:'chat-msg__name' }, self ? 'Вы' : name),
+      h('span', { class:'chat-msg__time' }, fmtTime(msg?.at)),
+      msg?.editedAt ? h('span', { class:'chat-msg__edited' }, 'изменено') : null,
     ),
-    h('p', { class: 'chat-msg__text' }, text),
+    h('p', { class:'chat-msg__text' }, text),
+    actions,
   );
+  row._plainText = text;
+  row.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-action]'); if (!btn) return;
+    const action = btn.getAttribute('data-action');
+    if (action === 'copy') return copyTextSafe(row._plainText || '');
+    if (action === 'edit' && self && msgId) return setChatEditMode(msgId, row._plainText || '');
+    if (action === 'delete' && self && msgId) { if (!confirm('Удалить сообщение?')) return; engine?.sendChatDelete?.(msgId); }
+  });
   chatLog.appendChild(row);
   chatTotal += 1;
   if (chatCount) chatCount.textContent = String(chatTotal);
   if (chatEmpty) chatEmpty.hidden = true;
   chatLog.scrollTop = chatLog.scrollHeight;
   if (!self) playNotifySound();
+}
+async function applyChatUpdated(detail) {
+  const row = chatMsgEl(detail?.id); if (!row) return;
+  let text = String(detail?.text || '');
+  if (isE2EPayload(text)) {
+    if (chatKey) { try { text = await decryptChat(chatKey, text); } catch { text='[не удалось расшифровать сообщение]'; } }
+    else text='[зашифрованное сообщение: нет ключа]';
+  }
+  row._plainText = text;
+  const p=row.querySelector('.chat-msg__text'); if (p) p.textContent=text;
+  const meta=row.querySelector('.chat-msg__meta'); if (meta && !meta.querySelector('.chat-msg__edited')) meta.appendChild(h('span',{class:'chat-msg__edited'},'изменено'));
+  if (chatEditId && chatEditId===detail?.id) setChatEditMode(null,'');
+}
+function applyChatDeleted(detail) {
+  const row=chatMsgEl(detail?.id); if (!row) return;
+  row.remove(); chatTotal=Math.max(0,chatTotal-1);
+  if (chatCount) chatCount.textContent=String(chatTotal);
+  if (chatEmpty) chatEmpty.hidden = chatTotal>0;
 }
 
 function bindEngine(inst) {
@@ -592,7 +635,7 @@ function bindEngine(inst) {
         controls.render(inst.getSelf());
         announce(resumed ? 'Соединение восстановлено' : 'Вы в звонке');
         if (resumed) toast('Соединение восстановлено', 'ok');
-        if (detail && Array.isArray(detail.history)) renderChatHistory(detail.history, appendChatMessage, () => chatKey);
+        if (detail && Array.isArray(detail.history)) renderChatHistory(detail.history, appendChatMessage, () => chatKey, (item) => item.from === (engine?.selfId || ''));
         break;
       }
       case 'local':
@@ -640,11 +683,17 @@ function bindEngine(inst) {
       case 'chat-message':
         appendChatMessage(detail);
         break;
+      case 'chat-updated':
+        applyChatUpdated(detail);
+        break;
+      case 'chat-deleted':
+        applyChatDeleted(detail);
+        break;
       case 'file':
         fileShare?.onFile(detail);
         break;
       case 'chat-history':
-        renderChatHistory(detail.items, appendChatMessage, () => chatKey);
+        renderChatHistory(detail.items, appendChatMessage, () => chatKey, (item) => item.from === (engine?.selfId || ''));
         break;
       case 'peer-typing':
         showTypingNote(typingNote, detail.name, detail.typing);
@@ -838,11 +887,15 @@ chatForm?.addEventListener('submit', async (e) => {
     try { payload = await encryptChat(chatKey, text); }
     catch { toast('Не удалось зашифровать сообщение', 'error'); return; }
   }
-  const ok = engine.sendChat(payload);
+  const ok = chatEditId ? engine.sendChatEdit(chatEditId, payload) : engine.sendChat(payload);
   if (ok && chatInput) {
     chatInput.value = '';
+    if (chatEditId) setChatEditMode(null, '');
     chatInput.focus();
   }
+});
+chatInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && chatEditId) { e.preventDefault(); setChatEditMode(null, ''); }
 });
 
 bindNetworkBanner();

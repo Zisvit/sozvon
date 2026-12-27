@@ -632,6 +632,15 @@ export class CallEngine {
     if (!clean) return false;
     return this.send({ type: 'chat.send', text: clean });
   }
+  sendChatEdit(id, text) {
+    const clean = String(text || '').trim().slice(0, 1000);
+    if (!id || !clean) return false;
+    return this.send({ type: 'chat.edit', id: String(id), text: clean });
+  }
+  sendChatDelete(id) {
+    if (!id) return false;
+    return this.send({ type: 'chat.delete', id: String(id) });
+  }
 
   sendTyping(typing) {
     if (!this.inCall) return false;
@@ -699,12 +708,21 @@ export class CallEngine {
     }
     if (msg.type === 'chat.message') {
       this.emit('chat-message', {
+        id: typeof msg.id === 'string' ? msg.id : '',
         from: msg.from,
         name: msg.name || (msg.from === 'host' ? 'Zisvit' : 'Гость'),
         text: String(msg.text || '').slice(0, 1000),
         at: Number(msg.at) || Date.now(),
         self: msg.from === this.selfId,
       });
+      return;
+    }
+    if (msg.type === 'chat.updated') {
+      this.emit('chat-updated', { id: String(msg.id || ''), text: String(msg.text || '').slice(0, 1000), editedAt: Number(msg.editedAt) || Date.now() });
+      return;
+    }
+    if (msg.type === 'chat.deleted') {
+      this.emit('chat-deleted', { id: String(msg.id || '') });
       return;
     }
     if (msg.type === 'file.start' || msg.type === 'file.chunk' || msg.type === 'file.end' || msg.type === 'file.cancel') {

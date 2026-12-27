@@ -234,18 +234,78 @@ export function setLiteMode(enabled) {
 }
 
 const PALETTE_KEY = 'sozvon.palette';
+const ACCENT_KEY = 'sozvon.accent';
+function hexToRgb(hex){
+  const m = String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
+  if(!m) return null;
+  const v = parseInt(m[1],16);
+  return { r:(v>>16)&255, g:(v>>8)&255, b:v&255 };
+}
+function rgbToHex({r,g,b}){ return '#'+[r,g,b].map(x=>clamp(Math.round(x),0,255).toString(16).padStart(2,'0')).join(''); }
+function mix(a,b,t){ return { r:a.r+(b.r-a.r)*t, g:a.g+(b.g-a.g)*t, b:a.b+(b.b-a.b)*t }; }
+function rgba({r,g,b},a){ return `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${a})`; }
+function lum({r,g,b}){ return (0.2126*r+0.7152*g+0.0722*b)/255; }
+export function getCustomAccent(){
+  try { const v = localStorage.getItem(ACCENT_KEY) || ''; return /^#[0-9a-f]{6}$/i.test(v) ? v : '#7bc8ff'; } catch { return '#7bc8ff'; }
+}
+export function applyCustomAccent(hex = getCustomAccent()){
+  const root = document.documentElement;
+  const rgb = hexToRgb(hex) || hexToRgb('#7bc8ff');
+  if (!rgb) return '#7bc8ff';
+  const dark = {r:10,g:10,b:10};
+  const light = {r:247,g:247,b:247};
+  const isLight = lum(rgb) > 0.72;
+  const bg = mix(dark, rgb, 0.10);
+  const bg2 = mix(dark, rgb, 0.14);
+  const surface = mix(dark, rgb, 0.18);
+  const surface2 = mix(dark, rgb, 0.22);
+  const surface3 = mix(dark, rgb, 0.27);
+  const text = mix(light, rgb, 0.08);
+  const textSoft = mix({r:212,g:212,b:212}, rgb, 0.10);
+  const muted = mix({r:163,g:163,b:163}, rgb, 0.10);
+  root.style.setProperty('--accent', rgbToHex(rgb));
+  root.style.setProperty('--accent-2', rgbToHex(mix(rgb, light, 0.28)));
+  root.style.setProperty('--accent-3', rgbToHex(mix(rgb, dark, 0.25)));
+  root.style.setProperty('--accent-soft', rgba(rgb, 0.16));
+  root.style.setProperty('--line', rgba(rgb, 0.20));
+  root.style.setProperty('--line-strong', rgba(rgb, 0.34));
+  root.style.setProperty('--bg', rgbToHex(bg));
+  root.style.setProperty('--bg-2', rgbToHex(bg2));
+  root.style.setProperty('--bg-elev', rgba(surface, 0.94));
+  root.style.setProperty('--bg-elev-2', rgba(surface2, 0.96));
+  root.style.setProperty('--surface', rgbToHex(surface));
+  root.style.setProperty('--surface-2', rgbToHex(surface2));
+  root.style.setProperty('--surface-3', rgbToHex(surface3));
+  root.style.setProperty('--text', rgbToHex(text));
+  root.style.setProperty('--text-soft', rgbToHex(textSoft));
+  root.style.setProperty('--muted', rgbToHex(muted));
+  root.style.setProperty('--shadow', isLight ? '0 18px 40px rgba(0,0,0,0.20)' : '0 18px 40px rgba(0,0,0,0.35)');
+  return rgbToHex(rgb);
+}
+export function clearCustomAccentVars(){
+  const root = document.documentElement;
+  ['--accent','--accent-2','--accent-3','--accent-soft','--line','--line-strong','--bg','--bg-2','--bg-elev','--bg-elev-2','--surface','--surface-2','--surface-3','--text','--text-soft','--muted','--shadow'].forEach((k)=>root.style.removeProperty(k));
+}
 export function getPalette() {
   try { return localStorage.getItem(PALETTE_KEY) || 'graphite'; } catch { return 'graphite'; }
 }
 export function applyPalette(name = getPalette()) {
   const p = name || 'graphite';
   document.documentElement.dataset.palette = p;
+  if (p === 'custom') applyCustomAccent(getCustomAccent());
+  else clearCustomAccentVars();
   return p;
 }
 export function setPalette(name) {
   const p = name || 'graphite';
   try { localStorage.setItem(PALETTE_KEY, p); } catch {}
   return applyPalette(p);
+}
+export function setCustomAccent(hex){
+  const v = (hex && /^#[0-9a-f]{6}$/i.test(hex)) ? hex : '#7bc8ff';
+  try { localStorage.setItem(ACCENT_KEY, v); localStorage.setItem(PALETTE_KEY, 'custom'); } catch {}
+  applyPalette('custom');
+  return v;
 }
 
 const BG_KEY = 'sozvon.bg';

@@ -31,7 +31,7 @@ export function showTypingNote(el, name, typing) {
   }
 }
 
-export async function renderChatHistory(items, appendChatMessage, getChatKey) {
+export async function renderChatHistory(items, appendChatMessage, getChatKey, isSelf) {
   if (!Array.isArray(items) || !items.length) return;
   // Wait briefly for E2E key initialization before decrypting history.
   for (let i = 0; i < 20 && !getChatKey(); i++) {
@@ -39,12 +39,15 @@ export async function renderChatHistory(items, appendChatMessage, getChatKey) {
   }
   for (const item of items) {
     if (!item || typeof item.text !== 'string') continue;
+    const self = typeof isSelf === 'function' ? !!isSelf(item) : false;
     await appendChatMessage({
+      id: item.id || '',
       from: item.from,
       name: item.name,
       text: item.text,
       at: item.at,
-      self: false,
+      editedAt: item.editedAt || 0,
+      self,
     });
   }
 }
