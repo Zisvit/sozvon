@@ -3571,15 +3571,12 @@ body { background: radial-gradient(1200px 700px at 20% -10%, color-mix(in srgb, 
   .tile { min-height: 120px; }
 }
 
-/* Palette affects main panels (override) */
-.card, .panel, .stage, .sidebar, .modal__body, .auth-card, .join-card, .waiting-card, .room-card, .chat-card, .controls-card {
-  background: color-mix(in srgb, var(--surface, #141414) 92%, color-mix(in srgb, var(--accent) 8%, transparent));
+/* Palette affects main panels (subtle) */
+.card, .panel, .stage, .modal__body, .auth-card, .join-card, .waiting-card, .room-card, .chat-card, .controls-card {
+  border-color: color-mix(in srgb, var(--line) 70%, color-mix(in srgb, var(--accent) 30%, transparent));
 }
 .topbar {
-  background: color-mix(in srgb, var(--bg-2, #111) 84%, color-mix(in srgb, var(--accent) 10%, transparent));
-}
-.btn--primary {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, white 8%), var(--accent-strong, var(--accent)));
+  border-bottom-color: color-mix(in srgb, var(--line) 65%, color-mix(in srgb, var(--accent) 35%, transparent));
 }
 
 /* chat context menu */
