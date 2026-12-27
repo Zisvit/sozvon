@@ -182,7 +182,7 @@ test('maxParticipants limit and invalid link', () => {
   assert.equal(g2.closed.code, 4003);
 });
 
-test('hostEnd closes room for everyone', () => {
+test('hostEnd ends session for everyone but keeps room', () => {
   const rooms = makeRooms();
   const room = rooms.createRoom();
   const host = makeClient(true);
@@ -191,7 +191,9 @@ test('hostEnd closes room for everyone', () => {
   rooms.guestJoin(guest, { token: room.token, name: 'E' });
   rooms.hostDecide(host, { requestId: guest.last('join.pending').requestId, accept: true });
   rooms.hostEnd(host);
-  assert.equal(rooms.activeRoom, null);
+  assert.ok(rooms.activeRoom);
+  assert.equal(rooms.activeRoom.id, room.id);
+  assert.equal(rooms.activeRoom.participants.size, 0);
   assert.equal(host.last('room.closed').reason, 'host_ended');
   assert.equal(guest.last('room.closed').reason, 'host_ended');
   assert.equal(guest.closed.code, 4003);

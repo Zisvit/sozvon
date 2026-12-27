@@ -100,8 +100,8 @@ function roomCard(room, { admin = false } = {}) {
   );
   const actions = h('div', { class: 'room-actions room-actions--compact' },
     h('a', { class: 'btn btn--primary btn--sm', href: openHref }, admin ? 'Открыть комнату' : 'Открыть пульт'),
-    h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'end', 'data-room-id': roomId, 'data-scope': admin ? 'admin' : 'mine', 'data-persistent': persistent ? '1' : '0' }, persistent ? 'Завершить звонок' : 'Завершить'),
-    ...(persistent ? [h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'delete', 'data-room-id': roomId, 'data-scope': admin ? 'admin' : 'mine' }, 'Удалить комнату')] : []),
+    h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'end', 'data-room-id': roomId, 'data-scope': admin ? 'admin' : 'mine', 'data-persistent': persistent ? '1' : '0' }, 'Завершить звонок'),
+    h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'delete', 'data-room-id': roomId, 'data-scope': admin ? 'admin' : 'mine' }, 'Удалить комнату'),
   );
   return h('article', { class: 'room-item' },
     h('div', { class: 'room-item__head' },
@@ -285,10 +285,9 @@ async function handleRoomActionClick(e) {
     try {
       const { res, data } = await api(`/api/host/room?roomId=${encodeURIComponent(roomId)}`, { method: 'DELETE' });
       if (res.ok || res.status === 404) {
-        toast(persistent ? 'Звонок завершён (комната сохранена)' : 'Комната завершена', 'ok');
+        toast('Звонок завершён (комната сохранена)', 'ok');
         if (btn.dataset.scope === 'mine') {
-          if (persistent && data?.room) { myRoom = data.room; }
-          else if (!persistent) { myRoom = null; }
+          if (data?.room) { myRoom = data.room; }
           else { await loadMe(); }
           renderMyRoom();
         } else await loadRooms({ silent: true });

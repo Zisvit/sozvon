@@ -798,7 +798,11 @@ export class CallEngine {
       const now = Date.now();
       if (!this._forbiddenRetryAt || now - this._forbiddenRetryAt > 1500) {
         this._forbiddenRetryAt = now;
-        try { this.send({ type: 'host.join', roomId: this.roomId || undefined }); } catch {}
+        try {
+          const msg = { type: 'host.attach' };
+          if (this.roomId) msg.roomId = this.roomId;
+          this.send(msg);
+        } catch {}
       }
       return;
     }

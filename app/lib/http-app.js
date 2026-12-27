@@ -567,10 +567,10 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
             }
           }
           if (room) {
-            if (room.persistent && !fullDelete) rooms.endRoomSession(room, 'ended');
+            if (!fullDelete) rooms.endRoomSession(room, 'ended');
             else rooms.closeRoom(room, 'ended');
           }
-          sendJson(res, 200, { ok: true, room: room && room.persistent && !fullDelete ? rooms.roomSummary(room) : null });
+          sendJson(res, 200, { ok: true, room: room && !fullDelete ? rooms.roomSummary(room) : null });
           return;
         }
         sendJson(res, 405, { error: 'method_not_allowed' });

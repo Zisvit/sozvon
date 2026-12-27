@@ -653,8 +653,9 @@ export class RoomManager {
 
   hostEnd(client) {
     const room = this.assertHost(client);
-    if (room.persistent) this.endRoomSession(room, 'host_ended');
-    else this.closeRoom(room, 'host_ended');
+    // Не удаляем комнату по нажатию "Завершить звонок" — только завершаем сессию.
+    // Полное удаление — явным действием "Удалить комнату".
+    this.endRoomSession(room, 'host_ended');
   }
 
   endRoomSession(room, reason) {
