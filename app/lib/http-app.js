@@ -636,6 +636,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         }
         if (method === 'DELETE') {
           if (!admin) { sendJson(res, 401, { error: 'unauthorized' }); return; }
+          if (!originAllowed(req)) { sendJson(res, 403, { error: 'forbidden_origin' }); return; }
           try {
             const body = await readJsonBody(req, 4096);
             if (isObj(body) && body.clear === true) {
@@ -703,9 +704,10 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
           }
         }
         try {
-          const requestedMax = Object.prototype.hasOwnProperty.call(body, 'maxParticipants') ? body.maxParticipants : undefined;
-          const persistent = !!body.persistent;
-          const open = !!body.open;
+          const b = isObj(body) ? body : {};
+          const requestedMax = Object.prototype.hasOwnProperty.call(b, 'maxParticipants') ? b.maxParticipants : undefined;
+          const persistent = !!b.persistent;
+          const open = !!b.open;
           const room = rooms.createRoom(requestedMax, { ownerId: admin ? null : owner.ownerId, persistent, open });
           sendJson(res, 201, { room: rooms.roomSummary(room), owned: !admin });
           return;

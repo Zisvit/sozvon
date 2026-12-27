@@ -506,7 +506,7 @@ function showEndedReason(reason, message) {
     const savedName = (() => { try { return (getProfile().name || '').trim(); } catch { return ''; } })();
     if (savedName) {
       toast('Переподключаемся…', 'info');
-      setTimeout(() => { try { startJoinWithName(savedName); } catch { showEnded((ENDED_COPY[reason]||{})); } }, 350);
+      setTimeout(() => { try { startJoinWithName(savedName); } catch { showEndedReason(reason, ''); } }, 350);
       return;
     }
   }

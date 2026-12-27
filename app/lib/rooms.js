@@ -540,6 +540,10 @@ export class RoomManager {
       client.send({ type: 'error', code: 'ALREADY_PENDING', message: 'Заявка уже отправлена' });
       return;
     }
+    if (existing && existing.role === 'host') {
+      client.send({ type: 'error', code: 'ALREADY_HOST', message: 'Хост уже подключён' });
+      return;
+    }
     const token = typeof msg?.token === 'string' ? msg.token : '';
     const requestedRoomId = typeof msg?.roomId === 'string' ? msg.roomId : '';
     // Token join (private link) OR open-room join by roomId.
@@ -735,7 +739,6 @@ export class RoomManager {
         try { oldClient.close(4005, 'resumed'); } catch {}
       }
     }
-    this._saveState();
     const resumeToken = crypto.randomBytes(24).toString('base64url');
     const participant = {
       id: entry.peerId,
@@ -761,6 +764,7 @@ export class RoomManager {
       peer: this.guestPublic(participant),
     });
     this.sendHostState(room);
+    this._saveState();
     this.log(`guest resumed ${participant.id}`);
   }
 
@@ -772,6 +776,12 @@ export class RoomManager {
       return;
     }
     room.participants.delete(p.id);
+    for (const [k, e] of room.resumeEntries.entries()) {
+      if (k === p.resumeTokenHash || e?.peerId === p.id) {
+        clearTimeout(e?.timer);
+        room.resumeEntries.delete(k);
+      }
+    }
     const guestClient = p.client;
     this.meta.set(guestClient, { role: 'idle' });
     try {
@@ -782,6 +792,7 @@ export class RoomManager {
     }
     this.broadcastOthers(room, p.id, { type: 'peer.left', peerId: p.id, reason: 'kicked' });
     this.sendHostState(room);
+    this._saveState();
     this.log(`guest kicked ${p.id}`);
   }
 
@@ -1108,9 +1119,11 @@ export class RoomManager {
       const entry = { peerId: p.id, name: p.name, state: p.state, createdAt: Date.now(), timer: null };
       entry.timer = setTimeout(() => {
         room.resumeEntries.delete(p.resumeTokenHash);
+        this._saveState();
       }, this.config.guestResumeMs);
       entry.timer.unref?.();
       room.resumeEntries.set(p.resumeTokenHash, entry);
+      this._saveState();
     }
   }
 }
