@@ -1046,13 +1046,21 @@ async function fileToAvatarDataUrl(file) {
   const img = await new Promise((resolve, reject) => {
     const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('img')); i.src = data;
   });
-  const max = 256, quality = 0.82;
-  const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
-  const w = Math.max(1, Math.round((img.width || 1) * scale));
-  const h = Math.max(1, Math.round((img.height || 1) * scale));
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#111'; ctx.fillRect(0,0,w,h); ctx.drawImage(img,0,0,w,h);
-  return c.toDataURL('image/jpeg', quality);
+  let max = 256, quality = 0.82;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+    const w = Math.max(1, Math.round((img.width || 1) * scale));
+    const h = Math.max(1, Math.round((img.height || 1) * scale));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#111'; ctx.fillRect(0,0,w,h); ctx.drawImage(img,0,0,w,h);
+    const out = c.toDataURL('image/jpeg', quality);
+    if (out.length <= 64000 || (quality <= 0.5 && max <= 96)) return out;
+    if (quality > 0.5) quality = Math.max(0.5, quality - 0.12);
+    else max = Math.max(96, Math.round(max * 0.75));
+  }
+  const c = document.createElement('canvas'); c.width = 96; c.height = 96;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#111'; ctx.fillRect(0,0,96,96); ctx.drawImage(img,0,0,96,96);
+  return c.toDataURL('image/jpeg', 0.5);
 }
 function syncGuestProfileUI() {
   try {

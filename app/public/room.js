@@ -1246,15 +1246,29 @@ async function fileToDataUrl(file, max = 256, quality = 0.9) {
     i.onerror = () => reject(new Error('img'));
     i.src = data;
   });
-  const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
-  const w = Math.max(1, Math.round((img.width || 1) * scale));
-  const h = Math.max(1, Math.round((img.height || 1) * scale));
+  let curMax = max;
+  let curQuality = quality;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const scale = Math.min(1, curMax / Math.max(img.width || 1, img.height || 1));
+    const w = Math.max(1, Math.round((img.width || 1) * scale));
+    const h = Math.max(1, Math.round((img.height || 1) * scale));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#111'; ctx.fillRect(0,0,w,h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const out = c.toDataURL('image/jpeg', curQuality);
+    if (out.length <= 64000 || (curQuality <= 0.5 && curMax <= 96)) return out;
+    if (curQuality > 0.5) curQuality = Math.max(0.5, curQuality - 0.12);
+    else curMax = Math.max(96, Math.round(curMax * 0.75));
+  }
+  // last attempt smallest
   const c = document.createElement('canvas');
-  c.width = w; c.height = h;
+  c.width = 96; c.height = 96;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#111'; ctx.fillRect(0,0,w,h);
-  ctx.drawImage(img, 0, 0, w, h);
-  return c.toDataURL('image/jpeg', quality);
+  ctx.fillStyle = '#111'; ctx.fillRect(0,0,96,96);
+  ctx.drawImage(img, 0, 0, 96, 96);
+  return c.toDataURL('image/jpeg', 0.5);
 }
 
 async function fileToAvatarDataUrl(file) {

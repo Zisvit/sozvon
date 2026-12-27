@@ -73,17 +73,21 @@ export function validateMessage(raw) {
       if (!isStr(raw.id, 8, 40) || !/^[A-Za-z0-9_-]+$/.test(raw.id)) return { ok: false, error: 'Некорректный идентификатор файла' };
       return { ok: true, msg: { type: raw.type, id: raw.id } };
     case 'profile.update': {
-      const avatar = typeof raw.avatar === 'string' ? raw.avatar : '';
-      const name = typeof raw.name === 'string' ? raw.name : '';
+      const hasAvatar = typeof raw.avatar === 'string';
+      const hasName = typeof raw.name === 'string';
+      const avatar = hasAvatar ? raw.avatar : '';
+      const name = hasName ? raw.name : '';
       if (avatar && (!avatar.startsWith('data:image/') || avatar.length > 70000)) {
         return { ok: false, error: 'Некорректный аватар (слишком большой)' };
       }
       if (name && !isStr(name, 1, 200)) return { ok: false, error: 'Некорректное имя' };
-      if (!avatar && !name) return { ok: false, error: 'Пустой профиль' };
+      if (!hasAvatar && !hasName) return { ok: false, error: 'Пустой профиль' };
+      if (hasAvatar && avatar !== '' && !avatar.startsWith('data:image/')) {
+        return { ok: false, error: 'Некорректный аватар' };
+      }
       const msg = { type: raw.type };
-      if (avatar) msg.avatar = avatar;
-      if (name) msg.name = name.trim().slice(0, 40);
-      if (raw.avatar === '') msg.avatar = '';
+      if (hasAvatar) msg.avatar = avatar;
+      if (hasName) msg.name = name.trim().slice(0, 40);
       return { ok: true, msg };
     }
     case 'guest.join':

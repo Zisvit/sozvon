@@ -116,6 +116,7 @@ export class RoomManager {
           const entry = {
             peerId: e.peerId,
             name: e.name,
+            avatar: typeof e.avatar === 'string' ? e.avatar : '',
             state: e.state && typeof e.state === 'object' ? e.state : { muted: false, speaking: false, screen: false },
             createdAt: typeof e.createdAt === 'number' ? e.createdAt : now,
             timer: null,
@@ -169,6 +170,7 @@ export class RoomManager {
             key: k,
             peerId: e.peerId,
             name: e.name,
+            avatar: typeof e.avatar === 'string' ? e.avatar : '',
             state: e.state || { muted: false, speaking: false, screen: false },
             createdAt: e.createdAt,
             expiresAt: e.createdAt + this.config.guestResumeMs,
@@ -182,6 +184,7 @@ export class RoomManager {
               key: p.resumeTokenHash,
               peerId: p.id,
               name: p.name || 'Гость',
+              avatar: typeof p.avatar === 'string' ? p.avatar : '',
               state: p.state || { muted: false, speaking: false, screen: false },
               createdAt: Date.now(),
               expiresAt: Date.now() + this.config.guestResumeMs,
@@ -762,7 +765,7 @@ export class RoomManager {
     if (!room || !entry) {
       for (const r of this.rooms.values()) {
         for (const p of r.participants.values()) {
-          if (p.resumeTokenHash === key) { room = r; entry = { peerId: p.id, name: p.name, state: p.state || { muted:false,speaking:false,screen:false }, active:true }; break; }
+          if (p.resumeTokenHash === key) { room = r; entry = { peerId: p.id, name: p.name, avatar: typeof p.avatar === 'string' ? p.avatar : '', state: p.state || { muted:false,speaking:false,screen:false }, active:true }; break; }
         }
         if (entry) break;
       }
@@ -791,6 +794,7 @@ export class RoomManager {
     const participant = {
       id: entry.peerId,
       name: entry.name,
+      avatar: typeof entry.avatar === 'string' ? entry.avatar : '',
       client,
       state: entry.state || { muted: false, speaking: false, screen: false },
       resumeTokenHash: hashHex(resumeToken),
@@ -1191,7 +1195,7 @@ export class RoomManager {
       room.participants.delete(p.id);
       this.broadcastOthers(room, p.id, { type: 'peer.left', peerId: p.id, reason: 'disconnected' });
       this.sendHostState(room);
-      const entry = { peerId: p.id, name: p.name, state: p.state, createdAt: Date.now(), timer: null };
+      const entry = { peerId: p.id, name: p.name, avatar: typeof p.avatar === 'string' ? p.avatar : '', state: p.state, createdAt: Date.now(), timer: null };
       entry.timer = setTimeout(() => {
         room.resumeEntries.delete(p.resumeTokenHash);
         this._saveState();
