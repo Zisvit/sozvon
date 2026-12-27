@@ -1,4 +1,7 @@
-import { $, announce, api, bindNetworkBanner, copyText, generateChatKey, h, initMotion, initSeasonalDecor, recallChatKey, rememberChatKey, toast, withChatKey } from './shared.js';
+import { $, announce, api, bindNetworkBanner, copyText, generateChatKey, h, initMotion, initSeasonalDecor, recallChatKey, rememberChatKey, toast, withChatKey,
+  isLiteMode, setLiteMode, getSnowCapsEnabled, setSnowCapsEnabled, getCompactMode, setCompactMode, getBigText, setBigText,
+  getPalette, setPalette, getCustomAccent, setCustomAccent,
+} from './shared.js';
 
 const els = {
   loginView: $('#loginView'),
@@ -380,6 +383,71 @@ if (els.suggestionsList) els.suggestionsList.addEventListener('click', async (e)
   } catch (err) { toast(err?.message || 'Не удалось удалить', 'error'); }
 });
 if (els.publicRoomInfo) els.publicRoomInfo.addEventListener('click', handleRoomActionClick);
+
+function initSettings() {
+  const settingsDialog = $('#settingsDialog');
+  const settingsBtn = $('#settingsBtn');
+  const closeBtn = $('#settingsCloseBtn');
+  settingsBtn?.addEventListener('click', () => {
+    if (!settingsDialog) return;
+    if (typeof settingsDialog.showModal === 'function') settingsDialog.showModal();
+    else settingsDialog.setAttribute('open', '');
+  });
+  closeBtn?.addEventListener('click', () => settingsDialog?.close());
+  settingsDialog?.addEventListener('click', (e) => { if (e.target === settingsDialog) settingsDialog.close(); });
+
+  const liteModeToggle = $('#liteModeToggle');
+  if (liteModeToggle) {
+    const sync = () => { const on = isLiteMode(); liteModeToggle.checked = on; liteModeToggle.setAttribute('aria-checked', String(on)); };
+    sync();
+    liteModeToggle.addEventListener('change', () => { const on = setLiteMode(!!liteModeToggle.checked); sync(); toast(on ? 'Лёгкий режим включён' : 'Лёгкий режим выключен', 'info'); if (!on) setTimeout(() => location.reload(), 250); });
+  }
+  const snowCapsToggle = $('#snowCapsToggle');
+  if (snowCapsToggle) {
+    const sync = () => { const on = getSnowCapsEnabled(); snowCapsToggle.checked = on; snowCapsToggle.setAttribute('aria-checked', String(on)); };
+    sync();
+    snowCapsToggle.addEventListener('change', () => { setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); location.reload(); });
+  }
+  const compactModeToggle = $('#compactModeToggle');
+  if (compactModeToggle) {
+    const sync = () => { const on = getCompactMode(); compactModeToggle.checked = on; compactModeToggle.setAttribute('aria-checked', String(on)); };
+    sync();
+    compactModeToggle.addEventListener('change', () => { setCompactMode(!!compactModeToggle.checked); sync(); });
+  }
+  const bigTextToggle = $('#bigTextToggle');
+  if (bigTextToggle) {
+    const sync = () => { const on = getBigText(); bigTextToggle.checked = on; bigTextToggle.setAttribute('aria-checked', String(on)); };
+    sync();
+    bigTextToggle.addEventListener('change', () => { setBigText(!!bigTextToggle.checked); sync(); });
+  }
+  const palettePicker = $('#palettePicker');
+  const paletteColor = $('#paletteColor');
+  function syncPaletteUi() {
+    const cur = getPalette();
+    const custom = getCustomAccent();
+    palettePicker?.querySelectorAll('[data-palette]').forEach((btn) => {
+      const on = btn.getAttribute('data-palette') === cur;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    if (paletteColor) paletteColor.value = custom || paletteColor.value || '#bdbdbd';
+  }
+  syncPaletteUi();
+  palettePicker?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-palette]');
+    if (!btn) return;
+    const val = btn.getAttribute('data-palette');
+    if (val === 'custom') { if (paletteColor) { try { paletteColor.click(); } catch {} } setPalette('custom'); syncPaletteUi(); return; }
+    if (val) { setPalette(val); syncPaletteUi(); }
+  });
+  paletteColor?.addEventListener('input', () => {
+    setCustomAccent(paletteColor.value);
+    setPalette('custom');
+    syncPaletteUi();
+  });
+}
+
+initSettings();
 
 async function loadVersion() {
   try {

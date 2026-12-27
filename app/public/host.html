@@ -25,6 +25,9 @@
     </a>
     <div class="topbar__actions" id="topbarAuthed" hidden>
       <span class="badge badge--ok"><span class="dot" aria-hidden="true"></span>Zisvit</span>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Настройки" title="Настройки">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.08l-.13-.08a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.08.13a2 2 0 0 1 .08 2.1l-.09.15a2 2 0 0 1-1.74 1H4a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.08 2.1l-.08.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.08a2 2 0 0 1 2.1-.08l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.08l.13.08a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.08-.13a2 2 0 0 1-.08-2.1l.09-.15a2 2 0 0 1 1.74-1H20a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .08-2.1l.08-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.08a2 2 0 0 1-2.1.08l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
       <button class="btn btn--ghost btn--sm" id="logoutBtn" type="button">Выйти</button>
     </div>
   </header>
@@ -160,6 +163,34 @@
 
   <footer class="muted small site-footer">Курилка <span id="appVersion"></span></footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="settingsDialog" class="modal modal--compact" aria-labelledby="settingsDialogTitle">
+    <div class="modal__body">
+      <div class="modal__head">
+        <h2 id="settingsDialogTitle">Настройки</h2>
+        <button id="settingsCloseBtn" class="icon-btn" type="button" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="settings-list">
+        <div class="setting-toggle setting-toggle--stack">
+          <span class="setting-toggle__label">Палитра интерфейса</span>
+          <div class="palette-picker" id="palettePicker">
+            <button type="button" class="palette-swatch" data-palette="graphite" title="Графит" aria-label="Графит"></button>
+            <button type="button" class="palette-swatch" data-palette="amber" title="Янтарь" aria-label="Янтарь"></button>
+            <button type="button" class="palette-swatch" data-palette="ocean" title="Океан" aria-label="Океан"></button>
+            <button type="button" class="palette-swatch" data-palette="forest" title="Лес" aria-label="Лес"></button>
+            <button type="button" class="palette-swatch" data-palette="rose" title="Роза" aria-label="Роза"></button>
+            <button type="button" class="palette-swatch" data-palette="custom" title="Свой цвет" aria-label="Свой цвет" style="background:conic-gradient(#f44,#fd0,#4f4,#4df,#44f,#f4f,#f44)"></button>
+            <label class="muted muted--sm" style="display:inline-flex;align-items:center;gap:8px;margin-left:4px">RGB <input id="paletteColor" type="color" value="#bdbdbd" style="width:42px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent"></label>
+          </div>
+        </div>
+        <label class="setting-toggle"><span class="setting-toggle__label">Лёгкий режим</span><input id="liteModeToggle" class="setting-toggle__input" type="checkbox"></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Снег на панелях</span><input id="snowCapsToggle" class="setting-toggle__input" type="checkbox"></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Компактный режим</span><input id="compactModeToggle" class="setting-toggle__input" type="checkbox"></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Крупный текст</span><input id="bigTextToggle" class="setting-toggle__input" type="checkbox"></label>
+      </div>
+    </div>
+  </dialog>
   <script type="module" src="{{BASE}}/host.js?v={{VER}}"></script>
 </body>
 </html>

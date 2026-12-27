@@ -581,9 +581,10 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         if (!suggestions) { sendJson(res, 404, { error: 'not_found' }); return; }
         if (method === 'POST') {
           const ip = req.socket.remoteAddress || 'unknown';
-          const limitRes = suggestionLimiter ? suggestionLimiter.check(ip) : { allowed: true };
-          if (limitRes && limitRes.allowed === false) {
-            sendJson(res, 429, { error: 'rate_limited', retryAfter: limitRes.retryAfterSec || limitRes.retryAfter || 60 }, { 'Retry-After': String(limitRes.retryAfterSec || limitRes.retryAfter || 60) });
+          const limitRes = suggestionLimiter?.consume?.(ip) ?? { allowed: true };
+          if (!limitRes.allowed) {
+            const ra = limitRes.retryAfterSec || 60;
+            sendJson(res, 429, { error: 'rate_limited', retryAfter: ra }, { 'Retry-After': String(ra) });
             return;
           }
           try {
@@ -593,7 +594,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
             const contact = isObj(body) ? String(body.contact || '') : '';
             const ua = String(req.headers['user-agent'] || '').slice(0, 180);
             const item = suggestions.add({ text, name, contact, ua });
-            logger?.info?.(`suggestion added id=${item.id} ip=${ip}`);
+            log(`suggestion added id=${item.id} ip=${ip}`);
             sendJson(res, 200, { ok: true, id: item.id });
             return;
           } catch (err) {

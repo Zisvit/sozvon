@@ -727,9 +727,9 @@ function initSnowCaps() {
     const radiusR = parseFloat(r.borderTopRightRadius) || radius;
     cap.c.style.borderTopLeftRadius = radius + 'px';
     cap.c.style.borderTopRightRadius = radiusR + 'px';
-    cap.c.style.left = '-1px';
-    cap.c.style.width = 'calc(100% + 2px)';
-    const w = Math.max(60, Math.floor(cap.card.clientWidth) + 2);
+    cap.c.style.left = '0px';
+    cap.c.style.width = '100%';
+    const w = Math.max(60, Math.floor(cap.card.clientWidth));
     const h = 64;
     if (cap.c.width !== w || cap.c.height !== h) {
       cap.c.width = w; cap.c.height = h;
