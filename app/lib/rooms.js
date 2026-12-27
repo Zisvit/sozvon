@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { buildIceServers } from './turn.js';
+import { createLiveKitToken } from './livekit.js';
 
 export class RoomError extends Error {
   constructor(code, message) {
@@ -191,6 +192,22 @@ export class RoomManager {
     return list;
   }
 
+  livekitPayload(room, identity, name) {
+    if (!this.config.livekitEnabled) return null;
+    return {
+      enabled: true,
+      url: this.config.livekitPublicUrl,
+      token: createLiveKitToken({
+        apiKey: this.config.livekitApiKey,
+        apiSecret: this.config.livekitApiSecret,
+        roomName: room.id,
+        identity,
+        name,
+      }),
+      roomName: room.id,
+    };
+  }
+
   hostRoomState(room) {
     return {
       type: 'room.state',
@@ -199,6 +216,7 @@ export class RoomManager {
       pending: [...room.pending.values()].map((r) => ({ requestId: r.requestId, guestId: r.guestId, name: r.name })),
       maxParticipants: room.maxParticipants,
       iceServers: buildIceServers(this.config, 'host'),
+      livekit: this.livekitPayload(room, 'host', 'Zisvit'),
     };
   }
 
@@ -438,6 +456,7 @@ export class RoomManager {
       resumeToken,
       participants: others,
       iceServers: buildIceServers(this.config, participant.id),
+      livekit: this.livekitPayload(room, participant.id, participant.name),
       history: room.chatHistory.slice(-50),
     });
     this.broadcastOthers(room, participant.id, {
@@ -500,6 +519,7 @@ export class RoomManager {
       resumeToken,
       participants: this.participantsFor(room, participant.id),
       iceServers: buildIceServers(this.config, participant.id),
+      livekit: this.livekitPayload(room, participant.id, participant.name),
       resumed: true,
       history: room.chatHistory.slice(-50),
     });

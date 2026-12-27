@@ -1,4 +1,5 @@
 import { clamp, loadNoisePref, saveNoisePref, wsUrl } from './shared.js';
+import { SfuMedia } from './sfu-media.js';
 
 const DECLINE_TEXT = {
   invalid_link: 'Ссылка недействительна или устарела. Попросите у Zisvit новую ссылку.',
@@ -64,6 +65,8 @@ export class CallEngine {
     };
 
     this.peers = new Map();
+    this.sfu = null;
+    this.sfuMode = false;
     this.noiseSuppression = loadNoisePref();
     this.localStream = null;
     this.hasMic = false;
@@ -165,6 +168,9 @@ export class CallEngine {
     if (this.localStream) {
       for (const track of this.localStream.getAudioTracks()) track.enabled = !next;
     }
+    if (this.sfuMode && this.sfu && this.hasMic) {
+      this.sfu.setMicrophoneEnabled(!next).catch((e) => console.warn('[sfu] mute', e));
+    }
     this.emitLocal();
     this.emitPeers();
     this.sendState();
@@ -249,6 +255,9 @@ export class CallEngine {
           this.emitLocal();
         };
         this.setupSpeakingDetector(stream);
+        if (this.sfuMode && this.sfu) {
+          try { await this.sfu.setMicrophoneEnabled(!this.self.muted); } catch (e) { console.warn('[sfu] publish mic', e); }
+        }
         this.emitLocal();
         return true;
       } catch (err) {
@@ -269,7 +278,11 @@ export class CallEngine {
     const had = this.hasMic;
     const ok = await this.requestMicrophone();
     if (ok && !had && this.inCall && (this.role === 'host' || this.phase === 'inCall')) {
-      this.restartSignaling();
+      if (this.sfuMode && this.sfu) {
+        try { await this.sfu.setMicrophoneEnabled(!this.self.muted); } catch (e) { console.warn('[sfu] publish mic', e); }
+      } else {
+        this.restartSignaling();
+      }
     }
     return ok;
   }
@@ -771,7 +784,7 @@ export class CallEngine {
 
   /* ------------------------------ host flow ------------------------------ */
 
-  handleHostRoomState(msg) {
+  async handleHostRoomState(msg) {
     const firstAttach = this.awaitingAttach;
     this.awaitingAttach = false;
     if (msg.roomId) this.roomId = msg.roomId;
@@ -785,16 +798,19 @@ export class CallEngine {
     if (firstAttach) {
       this.closeAllConnections({ removePeers: true });
     }
+    if (msg.livekit && msg.livekit.enabled) {
+      try { await this.maybeStartSfu(msg.livekit); } catch (e) { console.warn('[sfu] connect failed, falling back to mesh', e); this.sfuMode = false; }
+    }
     const seen = new Set();
     for (const p of guests) {
       seen.add(p.id);
       const existing = this.peers.get(p.id);
       if (existing) {
         this.updatePeerFields(existing, p);
-        if (firstAttach) this.startOffer(existing);
+        if (firstAttach && !this.sfuMode) this.startOffer(existing);
       } else {
         const peer = this.addPeer(p);
-        this.startOffer(peer);
+        if (!this.sfuMode) this.startOffer(peer);
       }
     }
     for (const id of [...this.peers.keys()]) {
@@ -811,16 +827,18 @@ export class CallEngine {
     if (existing) {
       this.updatePeerFields(existing, peer);
       // Existing peer re-joined/resumed: rebuild the connection from scratch.
-      if (this.role === 'host' || this.isInitiator(peer.id)) {
-        this.startOffer(existing);
-      } else {
-        this.closePeerPc(existing);
+      if (!this.sfuMode) {
+        if (this.role === 'host' || this.isInitiator(peer.id)) {
+          this.startOffer(existing);
+        } else {
+          this.closePeerPc(existing);
+        }
       }
       this.emitPeers();
       return;
     }
     const added = this.addPeer(peer);
-    if (this.isInitiator(added.id)) this.startOffer(added);
+    if (!this.sfuMode && this.isInitiator(added.id)) this.startOffer(added);
     this.emitPeers();
   }
 
@@ -850,7 +868,7 @@ export class CallEngine {
 
   /* ------------------------------ guest flow ------------------------------ */
 
-  handleJoinAccepted(msg) {
+  async handleJoinAccepted(msg) {
     this.phase = 'inCall';
     this.inCall = true;
     this.resuming = false;
@@ -862,12 +880,15 @@ export class CallEngine {
     if (msg.resumeToken) this.resumeToken = msg.resumeToken;
     if (Array.isArray(msg.iceServers) && msg.iceServers.length) this.iceServers = msg.iceServers;
     this.closeAllConnections({ removePeers: true });
+    if (msg.livekit && msg.livekit.enabled) {
+      try { await this.maybeStartSfu(msg.livekit); } catch (e) { console.warn('[sfu] connect failed, falling back to mesh', e); this.sfuMode = false; }
+    }
     const list = Array.isArray(msg.participants) ? msg.participants : [];
     for (const p of list) {
       if (!p || !p.id || p.id === this.self.id) continue;
       const peer = this.addPeer(p);
       if (peer.id === 'host') peer.online = true;
-      if (this.isInitiator(peer.id)) this.startOffer(peer);
+      if (!this.sfuMode && this.isInitiator(peer.id)) this.startOffer(peer);
     }
     this.emitPeers();
     this.sendState();
@@ -876,6 +897,47 @@ export class CallEngine {
       this.micAutoTried = true;
       this.requestMicrophone();
     }
+  }
+
+  async maybeStartSfu(livekit) {
+    if (!livekit || !livekit.enabled || !livekit.url || !livekit.token) return false;
+    if (this.sfu && this.sfuRoomName === livekit.roomName && this.sfuIdentity === livekit.token) return true;
+    if (this.sfu) { try { await this.sfu.disconnect(); } catch {} this.sfu = null; }
+    const sfu = new SfuMedia({
+      onTrack: (peerId, kind, stream) => this.onSfuTrack(peerId, kind, stream),
+      onPeerState: (peerId, st) => this.onSfuPeerState(peerId, st),
+      onStatus: (st) => { if (st === 'disconnected' && !this.stopped) this.emit('status', { level: 'bad', text: 'Медиа-сервер отключился, переподключаемся…' }); },
+      onError: (err) => console.warn('[sfu]', err),
+    });
+    this.sfu = sfu;
+    this.sfuMode = true;
+    this.sfuRoomName = livekit.roomName;
+    this.sfuIdentity = livekit.token;
+    await sfu.connect({ url: livekit.url, token: livekit.token, iceServers: this.iceServers });
+    // publish existing local tracks
+    if (this.localStream) {
+      try { await sfu.setMicrophoneEnabled(!this.self.muted); } catch (e) { console.warn('[sfu] mic publish', e); }
+    }
+    if (this.screenSharing) await sfu.setScreenEnabled(true, { audio: this.screenAudioWanted });
+    return true;
+  }
+
+  onSfuTrack(peerId, kind, stream, track) {
+    const peer = this.peers.get(peerId);
+    if (!peer) return;
+    if (kind === 'video') {
+      this.attachRemoteVideo(peer, stream, track);
+    } else if (kind === 'audio') {
+      this.attachRemoteAudio(peer, stream, track);
+    } else if (kind === 'screen-audio') {
+      this.attachRemoteScreenAudio(peer, stream, track);
+    }
+  }
+
+  onSfuPeerState(peerId, st) {
+    const peer = this.peers.get(peerId);
+    if (!peer) return;
+    if (typeof st.speaking === 'boolean') { peer.speaking = st.speaking; this.emitPeers(); }
   }
 
   /* ------------------------------ peer / pc management ------------------------------ */
@@ -1080,6 +1142,11 @@ export class CallEngine {
   }
 
   closeAllConnections({ keepPeers = false, removePeers = false } = {}) {
+    if (this.sfu && removePeers) {
+      try { this.sfu.disconnect(); } catch {}
+      this.sfu = null;
+      this.sfuMode = false;
+    }
     for (const peer of [...this.peers.values()]) {
       this.closePeerPc(peer);
       this.detachAudio(peer);
@@ -1274,6 +1341,7 @@ export class CallEngine {
   }
 
   async startOffer(peer) {
+    if (this.sfuMode) return;
     if (this.stopped || this.terminal) return;
     if (!this.peers.has(peer.id)) return;
     let pc;
@@ -1533,11 +1601,16 @@ export class CallEngine {
         if (this.screenAudioTrack !== at) return;
         this.screenAudioTrack = null;
         this.screenAudioEnabled = false;
+        if (this.sfuMode && this.sfu) this.sfu.unpublishScreenAudio().catch(() => {});
         this._syncScreenTracksToPeers();
         this.emitScreen();
       };
     }
-    this._syncScreenTracksToPeers();
+    if (this.sfuMode && this.sfu && this.screenVideoTrack) {
+      this.sfu.publishScreen(this.screenVideoTrack, this.screenAudioTrack).catch((e) => console.warn('[sfu] screen publish', e));
+    } else {
+      this._syncScreenTracksToPeers();
+    }
     this.emitScreen();
   }
 
@@ -1563,7 +1636,10 @@ export class CallEngine {
     this.screenSharing = false;
     this.screenAudioEnabled = false;
     if (!keepError) this.screenError = '';
-    if (had) this._syncScreenTracksToPeers();
+    if (had) {
+      if (this.sfuMode && this.sfu) this.sfu.unpublishScreen().catch(() => {});
+      this._syncScreenTracksToPeers();
+    }
     if (!silent) this.emitScreen();
   }
 

@@ -13,12 +13,28 @@ services:
     networks:
       voice-call:
         ipv4_address: 172.28.0.3
+    depends_on:
+      - livekit
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18090/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 5s
+
+  livekit:
+    image: livekit/livekit-server:v1.8.4
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml --node-ip 172.28.0.4
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-secret}"
+    ports:
+      - "127.0.0.1:7880:7880"
+    networks:
+      voice-call:
+        ipv4_address: 172.28.0.4
 
   coturn:
     image: coturn/coturn:4.6.2-alpine

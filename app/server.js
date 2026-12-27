@@ -27,9 +27,19 @@ try {
 const rooms = new RoomManager({ config, logger });
 const limiter = new LoginRateLimiter();
 const createLimiter = new LoginRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, globalMax: 60 });
-const handler = createHttpHandler({ config, rooms, limiter, createLimiter, staticDir, projectRoot: path.resolve(__dirname, '..'), logger });
+const baseHandler = createHttpHandler({ config, rooms, limiter, createLimiter, staticDir, projectRoot: path.resolve(__dirname, '..'), logger });
+const handler = (req, res) => {
+  try {
+    const u = new URL(req.url || '/', 'http://localhost');
+    const pathname = stripBasePath(u.pathname, config.basePath);
+    if (pathname === '/livekit' || pathname.startsWith('/livekit/')) {
+      return proxyLivekitHttp(req, res, pathname);
+    }
+  } catch {}
+  return baseHandler(req, res);
+};
 const server = http.createServer((req, res) => {
-  handler(req, res).catch((err) => {
+  Promise.resolve(handler(req, res)).catch((err) => {
     logger.error(`unhandled http error: ${err.message}`);
     if (!res.headersSent) {
       res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -66,6 +76,61 @@ function wsOriginAllowed(req) {
     return false;
   }
 }
+function livekitTarget(pathname, search) {
+  const p = pathname.replace(/^\/livekit/, '') || '/';
+  return p + (search || '');
+}
+
+function proxyLivekitHttp(req, res, pathname) {
+  if (!config.livekitUrl) { res.writeHead(502); res.end('livekit not configured'); return; }
+  const target = new URL(config.livekitUrl);
+  const u = new URL(req.url || '/', 'http://localhost');
+  const opts = {
+    hostname: target.hostname,
+    port: target.port || 7880,
+    path: livekitTarget(pathname, u.search),
+    method: req.method,
+    headers: { ...req.headers, host: target.host },
+  };
+  const proxyReq = http.request(opts, (proxyRes) => {
+    res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+    proxyRes.pipe(res);
+  });
+  proxyReq.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end('livekit upstream error'); });
+  req.pipe(proxyReq);
+}
+
+function proxyLivekitWs(req, socket, head, pathname) {
+  if (!config.livekitUrl) { socket.destroy(); return; }
+  const target = new URL(config.livekitUrl);
+  const u = new URL(req.url || '/', 'http://localhost');
+  const opts = {
+    hostname: target.hostname,
+    port: target.port || 7880,
+    path: livekitTarget(pathname, u.search),
+    method: req.method,
+    headers: { ...req.headers, host: target.host },
+  };
+  const proxyReq = http.request(opts);
+  proxyReq.on('upgrade', (proxyRes, proxySocket, proxyHead) => {
+    let hdr = 'HTTP/1.1 101 Switching Protocols\r\n';
+    for (let i = 0; i < proxyRes.rawHeaders.length; i += 2) hdr += `${proxyRes.rawHeaders[i]}: ${proxyRes.rawHeaders[i + 1]}\r\n`;
+    hdr += '\r\n';
+    socket.write(hdr);
+    if (proxyHead && proxyHead.length) socket.write(proxyHead);
+    proxySocket.pipe(socket);
+    socket.pipe(proxySocket);
+    proxySocket.on('error', () => socket.destroy());
+    socket.on('end', () => proxySocket.destroy());
+    proxySocket.on('error', () => socket.destroy());
+    proxySocket.on('end', () => socket.destroy());
+  });
+  proxyReq.on('error', () => { try { socket.destroy(); } catch {} });
+  socket.on('error', () => { try { proxyReq.destroy(); } catch {} });
+  proxyReq.end();
+}
+
+
 
 server.on('upgrade', (req, socket, head) => {
   let url;
@@ -76,6 +141,10 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
   const pathname = stripBasePath(url.pathname, config.basePath);
+  if (pathname === '/livekit' || pathname.startsWith('/livekit/')) {
+    proxyLivekitWs(req, socket, head, pathname);
+    return;
+  }
   if (pathname !== '/ws') {
     socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     socket.destroy();

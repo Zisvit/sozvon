@@ -70,6 +70,15 @@ export function loadConfig(env = process.env) {
     ? stunUrlsRaw.split(',').map((s) => s.trim()).filter(Boolean)
     : ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'];
 
+  const livekitUrl = String(env.LIVEKIT_URL ?? '').trim();
+  const livekitPublicUrl = String(env.LIVEKIT_PUBLIC_URL ?? '').trim();
+  const livekitApiKey = String(env.LIVEKIT_API_KEY ?? '').trim();
+  const livekitApiSecret = String(env.LIVEKIT_API_SECRET ?? '').trim();
+  if ((livekitApiKey && !livekitApiSecret) || (!livekitApiKey && livekitApiSecret)) {
+    throw new Error('LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be set together');
+  }
+  const livekitEnabled = !!(livekitUrl && livekitPublicUrl && livekitApiKey && livekitApiSecret);
+
   return {
     hostPassword,
     sessionSecret,
@@ -89,5 +98,10 @@ export function loadConfig(env = process.env) {
     hostGraceMs,
     sessionTtlMs: 12 * 60 * 60 * 1000,
     turnTtlSec: 3600,
+    livekitUrl,
+    livekitPublicUrl,
+    livekitApiKey,
+    livekitApiSecret,
+    livekitEnabled,
   };
 }
