@@ -3,7 +3,9 @@ name: voice-call
 services:
   app:
     build: .
+    init: true
     restart: unless-stopped
+    stop_grace_period: 15s
     env_file: .env
     environment:
       HOST: 0.0.0.0
@@ -20,16 +22,26 @@ services:
       livekit:
         condition: service_started
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18090/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18090/call/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   livekit:
     image: livekit/livekit-server:v1.8.4
     restart: unless-stopped
     command: --config /etc/livekit.yaml --node-ip 172.28.0.4
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
     environment:
@@ -46,6 +58,11 @@ services:
   coturn:
     image: coturn/coturn:4.6.2-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     command:
       - "-c"
       - "/etc/coturn/turnserver.conf"

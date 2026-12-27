@@ -45,6 +45,8 @@ export class CallEngine {
     this.disconnectedAt = 0;
     this.pingTimer = null;
     this.lastServerMessageAt = 0;
+    this._pingSentAt = 0;
+    this.wsRttMs = null;
 
     this.phase = role === 'host' ? 'host' : 'idle';
     this.inCall = false;
@@ -555,14 +557,18 @@ export class CallEngine {
 
   startPing() {
     this.stopPing();
+    this._pingSentAt = 0;
     this.pingTimer = window.setInterval(() => {
       if (!this.ws || this.ws.readyState !== 1) return;
       if (Date.now() - this.lastServerMessageAt > 50000) {
         try { this.ws.close(4000, 'ping-timeout'); } catch { /* ignore */ }
         return;
       }
+      this._pingSentAt = Date.now();
       this.send({ type: 'ping' });
     }, 20000);
+    // immediate first ping for fast RTT
+    try { this._pingSentAt = Date.now(); this.send({ type: 'ping' }); } catch {}
   }
 
   stopPing() {
@@ -677,6 +683,13 @@ export class CallEngine {
     }
     if (msg.type === 'chat.history') {
       this.emit('chat-history', { items: Array.isArray(msg.items) ? msg.items : [] });
+      return;
+    }
+    if (msg.type === 'pong') {
+      if (this._pingSentAt > 0) {
+        const rtt = Date.now() - this._pingSentAt;
+        if (Number.isFinite(rtt) && rtt >= 0 && rtt < 60000) this.wsRttMs = Math.round(rtt);
+      }
       return;
     }
     if (msg.type === 'peer.typing') {
@@ -1690,7 +1703,6 @@ export class CallEngine {
     for (const peer of this.peers.values()) {
       if (peer && peer.pc) pcs.push(peer.pc);
     }
-    if (!pcs.length) return { rttMs: null, jitterMs: null, lossPct: null, inKbps: null, outKbps: null, packetsLost: 0, packetsReceived: 0, quality: this.wsOpen ? 'waiting' : 'offline', peers: 0 };
 
     let rttMs = null;
     let jitterMs = null;
@@ -1698,6 +1710,24 @@ export class CallEngine {
     let packetsReceived = 0;
     let bytesReceived = 0;
     let bytesSent = 0;
+    let source = 'mesh';
+
+    // SFU (LiveKit) stats
+    if (this.sfuMode && this.sfu && typeof this.sfu.getStats === 'function') {
+      source = 'sfu';
+      try {
+        const s = await this.sfu.getStats();
+        if (s) {
+          if (typeof s.rttMs === 'number') rttMs = s.rttMs;
+          if (typeof s.jitterMs === 'number') jitterMs = s.jitterMs;
+          packetsLost += Number(s.packetsLost) || 0;
+          packetsReceived += Number(s.packetsReceived) || 0;
+          bytesReceived += Number(s.bytesReceived) || 0;
+          bytesSent += Number(s.bytesSent) || 0;
+        }
+      } catch { /* ignore */ }
+    }
+
     for (const pc of pcs) {
       try {
         const stats = await pc.getStats();
@@ -1712,6 +1742,10 @@ export class CallEngine {
               const ms = Math.round(rtt * 1000);
               rttMs = rttMs == null ? ms : Math.max(rttMs, ms);
             }
+          }
+          if (report.type === 'remote-inbound-rtp' && typeof report.roundTripTime === 'number' && Number.isFinite(report.roundTripTime)) {
+            const ms = Math.round(report.roundTripTime * 1000);
+            rttMs = rttMs == null ? ms : Math.max(rttMs, ms);
           }
           if (report.type === 'inbound-rtp' && !report.isRemote) {
             if (typeof report.packetsLost === 'number') packetsLost += Math.max(0, report.packetsLost);
@@ -1729,6 +1763,11 @@ export class CallEngine {
       } catch { /* ignore */ }
     }
 
+    // Fallback ping from WS pong (always real, works in SFU mode too)
+    if (rttMs == null && typeof this.wsRttMs === 'number' && Number.isFinite(this.wsRttMs)) {
+      rttMs = this.wsRttMs;
+    }
+
     const now = Date.now();
     let inKbps = null;
     let outKbps = null;
@@ -1744,11 +1783,13 @@ export class CallEngine {
     const lossPct = total > 0 ? (packetsLost / total) * 100 : null;
     let quality = 'good';
     if (!this.wsOpen) quality = 'offline';
-    else if (rttMs == null) quality = this.inCall ? 'connecting' : 'waiting';
+    else if (rttMs == null && !this.inCall) quality = 'waiting';
+    else if (rttMs == null) quality = 'connecting';
     else if (rttMs > 450 || (lossPct != null && lossPct > 8) || (jitterMs != null && jitterMs > 120)) quality = 'poor';
     else if (rttMs > 220 || (lossPct != null && lossPct > 3) || (jitterMs != null && jitterMs > 50)) quality = 'ok';
 
-    return { rttMs, jitterMs, lossPct: lossPct == null ? null : Math.round(lossPct * 10) / 10, inKbps, outKbps, packetsLost, packetsReceived, quality, peers: pcs.length };
+    const peers = pcs.length || (this.sfuMode ? (this.peers?.size || 0) : 0);
+    return { rttMs, jitterMs, lossPct: lossPct == null ? null : Math.round(lossPct * 10) / 10, inKbps, outKbps, packetsLost, packetsReceived, quality, peers, source };
   }
 
   /* ------------------------------ local media ------------------------------ */

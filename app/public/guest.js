@@ -212,13 +212,20 @@ function renderNetQuality(stats) {
   if (!pill || !text) return;
   const q = (stats && stats.quality) || 'waiting';
   pill.dataset.quality = q;
-  const rttMs = stats && typeof stats.rttMs === 'number' && Number.isFinite(stats.rttMs) ? stats.rttMs : 0;
-  const rtt = `${rttMs} мс`;
+  const hasRtt = stats && typeof stats.rttMs === 'number' && Number.isFinite(stats.rttMs);
+  const rttMs = hasRtt ? Math.round(stats.rttMs) : null;
+  const rtt = hasRtt ? `${rttMs} мс` : '—';
   const label = qualityLabel(q);
   text.textContent = (q === 'offline' || q === 'waiting' || q === 'connecting')
-    ? `связь: ${label}`
+    ? `связь: ${label}${hasRtt ? ` · ${rtt}` : ''}`
     : `пинг ${rtt} · ${label}`;
-  pill.title = `Задержка ~${rttMs} мс, качество: ${label}`;
+  const parts = [`Качество: ${label}`];
+  parts.push(`Пинг: ${hasRtt ? rttMs + ' мс' : '—'}`);
+  if (typeof stats?.jitterMs === 'number') parts.push(`Джиттер: ${Math.round(stats.jitterMs)} мс`);
+  if (typeof stats?.lossPct === 'number') parts.push(`Потери: ${stats.lossPct}%`);
+  if (typeof stats?.inKbps === 'number') parts.push(`Вход: ${Math.round(stats.inKbps)} kbps`);
+  if (typeof stats?.outKbps === 'number') parts.push(`Выход: ${Math.round(stats.outKbps)} kbps`);
+  pill.title = parts.join(' · ');
 }
 async function pollNetQuality() {
   if (!engine || typeof engine.getNetworkStats !== 'function') return;

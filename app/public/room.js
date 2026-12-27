@@ -232,10 +232,9 @@ function setMetric(id, value, kind, fmt) {
   const el = $(id);
   if (!el) return;
   const has = typeof value === 'number' && Number.isFinite(value);
-  const v = has ? value : 0;
-  el.textContent = fmt(v);
+  el.textContent = has ? fmt(value) : '—';
   const wrap = el.closest('.net-metric');
-  if (wrap) wrap.dataset.q = has ? metricState(kind, v) : 'na';
+  if (wrap) wrap.dataset.q = has ? metricState(kind, value) : 'na';
 }
 function renderNetQuality(stats) {
   const pill = $('#netQuality');
@@ -243,27 +242,30 @@ function renderNetQuality(stats) {
   if (!pill || !text) return;
   const q = (stats && stats.quality) || 'waiting';
   pill.dataset.quality = q;
-  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-  const rtt = `${num(stats?.rttMs)} мс`;
+  const hasRtt = typeof stats?.rttMs === 'number' && Number.isFinite(stats.rttMs);
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const rtt = hasRtt ? `${stats.rttMs} мс` : '—';
   const label = qualityLabel(q);
-  const peers = num(stats?.peers);
+  const peers = (typeof stats?.peers === 'number' ? stats.peers : 0);
   text.textContent = (q === 'offline' || q === 'waiting' || q === 'connecting')
-    ? `связь: ${label}`
+    ? `связь: ${label}${hasRtt ? ` · ${rtt}` : ''}`
     : `пинг ${rtt} · ${label}`;
-  setMetric('#mRtt', stats?.rttMs, 'rtt', (v) => `${v} ms`);
-  setMetric('#mJit', stats?.jitterMs, 'jitter', (v) => `${v} ms`);
+  setMetric('#mRtt', stats?.rttMs, 'rtt', (v) => `${Math.round(v)} ms`);
+  setMetric('#mJit', stats?.jitterMs, 'jitter', (v) => `${Math.round(v)} ms`);
   setMetric('#mLoss', stats?.lossPct, 'loss', (v) => `${v}%`);
-  setMetric('#mIn', stats?.inKbps, 'bitrate', (v) => `${v} kbps`);
-  setMetric('#mOut', stats?.outKbps, 'bitrate', (v) => `${v} kbps`);
+  setMetric('#mIn', stats?.inKbps, 'bitrate', (v) => `${Math.round(v)} kbps`);
+  setMetric('#mOut', stats?.outKbps, 'bitrate', (v) => `${Math.round(v)} kbps`);
+  const fmtD = (v, suf='') => (typeof v === 'number' && Number.isFinite(v) ? `${Math.round(v*10)/10}${suf}` : '—');
   const detail = [
-    `PING ${num(stats?.rttMs)} ms`,
-    `JIT ${num(stats?.jitterMs)} ms`,
-    `LOSS ${num(stats?.lossPct)}%`,
-    `IN ${num(stats?.inKbps)} kbps`,
-    `OUT ${num(stats?.outKbps)} kbps`,
-    `PKT recv ${num(stats?.packetsReceived)} / lost ${num(stats?.packetsLost)}`,
+    `PING ${fmtD(stats?.rttMs,' ms')}`,
+    `JIT ${fmtD(stats?.jitterMs,' ms')}`,
+    `LOSS ${fmtD(stats?.lossPct,'%')}`,
+    `IN ${fmtD(stats?.inKbps,' kbps')}`,
+    `OUT ${fmtD(stats?.outKbps,' kbps')}`,
+    `PKT recv ${fmtD(stats?.packetsReceived,'')} / lost ${fmtD(stats?.packetsLost,'')}`,
     `PEERS ${peers}`,
-  ].join(' · ');
+    stats?.source ? `SRC ${stats.source}` : '',
+  ].filter(Boolean).join(' · ');
   pill.title = detail;
 }
 async function pollNetQuality() {

@@ -290,6 +290,41 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
     }
   }
 
+  function wantsHtml(req) {
+    const a = String(req.headers?.accept || '');
+    return a.includes('text/html') || a.includes('*/*');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>\"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function serveErrorHtml(res, method, status, title, text, extraHead = '') {
+    const body = `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>${escapeHtml(title)} — Zisvon</title>
+  <link rel="stylesheet" href="${base}/maintenance.css">
+  ${extraHead}
+</head>
+<body>
+  <main class="card" role="main">
+    <div class="badge">Ошибка ${status}</div>
+    <h1>${escapeHtml(title)}</h1>
+    <p>${escapeHtml(text)}</p>
+    <div class="actions"><a class="btn" href="${base}/host">На главную</a></div>
+    <div class="small">Zisvon / курилка</div>
+  </main>
+</body>
+</html>`;
+    res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    if (method === 'HEAD') { res.end(); return; }
+    res.end(body);
+  }
+
   async function handle(req, res) {
     const method = req.method || 'GET';
     let parsed;
@@ -325,6 +360,11 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
       }
 
       if (isMaintenanceOn() && pathname !== '/healthz') {
+        const allowDuringMaintenance = new Set(['/maintenance.css', '/brand-zisvon.svg', '/favicon.ico', '/icon.svg', '/icon-192.png', '/site.webmanifest']);
+        if (allowDuringMaintenance.has(pathname) && (method === 'GET' || method === 'HEAD')) {
+          const served = await serveStatic(res, pathname);
+          if (served) return;
+        }
         await serveMaintenance(res, method);
         return;
       }
@@ -594,23 +634,28 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         return;
       }
 
-      if (method === 'GET') {
+      if (method === 'GET' || method === 'HEAD') {
         const served = await serveStatic(res, pathname);
         if (served) return;
       }
 
+      if (wantsHtml(req) && (method === 'GET' || method === 'HEAD')) {
+        serveErrorHtml(res, method, 404, 'Страница не найдена', 'Такой страницы нет. Проверьте ссылку или вернитесь на главную.');
+        return;
+      }
       res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end('Not found');
+      res.end(method === 'HEAD' ? undefined : 'Not found');
     } catch (err) {
       logErr(`http handler error: ${err.message}`);
       if (!res.headersSent) {
-        sendJson(res, 500, { error: 'internal' });
-      } else {
-        try {
-          res.end();
-        } catch {
-          // ignore
+        const isApi = pathname && pathname.startsWith('/api/');
+        if (!isApi && wantsHtml(req)) {
+          serveErrorHtml(res, method, 500, 'Что-то пошло не так', 'Произошла внутренняя ошибка. Попробуйте обновить страницу чуть позже.');
+        } else {
+          sendJson(res, 500, { error: 'internal' });
         }
+      } else {
+        try { res.end(); } catch { /* ignore */ }
       }
     }
   }
