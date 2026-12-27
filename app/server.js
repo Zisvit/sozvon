@@ -176,10 +176,14 @@ server.listen(config.port, config.host, () => {
   logger.info(`voice-call listening on ${config.host}:${config.port} base=${config.basePath || '/'}`);
 });
 
+let shuttingDown = false;
 function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
   logger.info(`shutting down (${signal})`);
+  try { rooms._saveState(); } catch (err) { logger.error(`state save on shutdown: ${err?.message || err}`); }
   try {
-    wss.clients.forEach((ws) => ws.close(1001, 'shutdown'));
+    wss.clients.forEach((ws) => { try { ws.close(1001, 'shutdown'); } catch {} });
   } catch {
     // ignore
   }
@@ -188,3 +192,10 @@ function shutdown(signal) {
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('uncaughtException', (err) => {
+  logger.error(`uncaughtException: ${err?.stack || err?.message || err}`);
+  shutdown('uncaughtException');
+});
+process.on('unhandledRejection', (reason) => {
+  logger.error(`unhandledRejection: ${reason?.stack || reason?.message || reason}`);
+});

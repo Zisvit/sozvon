@@ -79,6 +79,8 @@ export function loadConfig(env = process.env) {
   }
   const livekitEnabled = !!(livekitUrl && livekitPublicUrl && livekitApiKey && livekitApiSecret);
 
+  const stateFile = String(env.STATE_FILE ?? './data/state.json').trim();
+  const maxRoomAgeMs = parseIntStrict(env.MAX_ROOM_AGE_MS, 12 * 60 * 60 * 1000, 'MAX_ROOM_AGE_MS', 60_000, 7 * 24 * 60 * 60 * 1000);
   return {
     hostPassword,
     sessionSecret,
@@ -103,5 +105,7 @@ export function loadConfig(env = process.env) {
     livekitApiKey,
     livekitApiSecret,
     livekitEnabled,
+    stateFile,
+    maxRoomAgeMs,
   };
 }

@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { buildIceServers } from './turn.js';
 import { createLiveKitToken } from './livekit.js';
 
@@ -30,6 +32,90 @@ export class RoomManager {
     this.rooms = new Map();
     this.meta = new WeakMap();
     this.joinAttempts = new Map(); // ip -> timestamps
+    this.stateFile = config.stateFile ? path.resolve(config.stateFile) : null;
+    this._saveTimer = null;
+    this._loadState();
+    this._sweepTimer = setInterval(() => this.sweep(), 60_000);
+    this._sweepTimer.unref?.();
+  }
+
+  sweep(now = Date.now()) {
+    for (const room of [...this.rooms.values()]) {
+      if (!room.active) { this.rooms.delete(room.id); continue; }
+      const age = now - (room.createdAt || now);
+      const hasPeople = room.host.online || room.participants.size > 0 || room.pending.size > 0;
+      if (age > (this.config.maxRoomAgeMs || 12 * 3600_000) && !hasPeople) {
+        this.closeRoom(room, 'expired');
+      }
+    }
+  }
+
+  _loadState() {
+    if (!this.stateFile) return;
+    try {
+      if (!fs.existsSync(this.stateFile)) return;
+      const raw = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
+      const rooms = Array.isArray(raw?.rooms) ? raw.rooms : [];
+      const now = Date.now();
+      for (const r of rooms) {
+        if (!r || !r.id || !r.token) continue;
+        if (r.active === false) continue;
+        if (typeof r.createdAt === 'number' && now - r.createdAt > (this.config.maxRoomAgeMs || 12*3600_000)) continue;
+        const room = {
+          id: String(r.id),
+          token: String(r.token),
+          ownerId: typeof r.ownerId === 'string' ? r.ownerId : null,
+          createdAt: typeof r.createdAt === 'number' ? r.createdAt : now,
+          active: true,
+          host: null,
+          pending: new Map(),
+          participants: new Map(),
+          maxParticipants: Number.isInteger(r.maxParticipants) ? r.maxParticipants : this.config.maxParticipants,
+          disconnectTimers: new Map(),
+          hostDisconnectTimer: null,
+          chatHistory: [],
+          guestSessionSeq: 0,
+        };
+        this.rooms.set(room.id, room);
+      }
+      if (this.rooms.size) this.log(`restored ${this.rooms.size} room(s) from state`);
+    } catch (err) {
+      this.log(`state load failed: ${err?.message || err}`);
+    }
+  }
+
+  _scheduleSave() {
+    if (!this.stateFile) return;
+    if (this._saveTimer) return;
+    this._saveTimer = setTimeout(() => {
+      this._saveTimer = null;
+      this._saveState();
+    }, 50);
+    this._saveTimer.unref?.();
+  }
+
+  _saveState() {
+    if (!this.stateFile) return;
+    try {
+      fs.mkdirSync(path.dirname(this.stateFile), { recursive: true });
+      const data = {
+        version: 1,
+        savedAt: Date.now(),
+        rooms: [...this.rooms.values()].map((r) => ({
+          id: r.id,
+          token: r.token,
+          ownerId: r.ownerId || null,
+          createdAt: r.createdAt,
+          active: !!r.active,
+          maxParticipants: r.maxParticipants,
+        })),
+      };
+      const tmp = this.stateFile + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(data));
+      fs.renameSync(tmp, this.stateFile);
+    } catch (err) {
+      this.log(`state save failed: ${err?.message || err}`);
+    }
   }
 
   _pruneJoinAttempts(ip, now = Date.now()) {
@@ -112,6 +198,7 @@ export class RoomManager {
     };
     this.rooms.set(room.id, room);
     this.log(`room created ${room.id} max=${max} owner=${ownerId ? 'yes' : 'admin'}`);
+    this._scheduleSave();
     return room;
   }
 
@@ -597,6 +684,7 @@ export class RoomManager {
       room.host.online = false;
     }
     this.log(`room closed ${room.id} reason=${reason}`);
+    this._scheduleSave();
   }
 
   signal(client, msg) {
@@ -657,6 +745,11 @@ export class RoomManager {
     if (!room || !m) {
       throw new RoomError('FORBIDDEN', 'Недостаточно прав');
     }
+    const now = Date.now();
+    const times = (m.chatTimes || []).filter((t) => now - t < 10_000);
+    if (times.length >= 8) throw new RoomError('RATE_LIMITED', 'Слишком много сообщений, подождите');
+    times.push(now);
+    m.chatTimes = times;
     let fromId;
     let fromName;
     if (m.role === 'host') {
@@ -705,6 +798,9 @@ export class RoomManager {
 
     if (msg.type === 'file.start') {
       if (active) throw new RoomError('RATE_LIMITED', 'Дождитесь окончания текущей передачи');
+      const maxFile = 25 * 1024 * 1024;
+      if (!Number.isInteger(msg.size) || msg.size < 0 || msg.size > maxFile) throw new RoomError('TOO_LARGE', 'Файл слишком большой (макс. 25 МБ)');
+      if (!Number.isInteger(msg.chunks) || msg.chunks < 1 || msg.chunks > 800) throw new RoomError('INVALID_MESSAGE', 'Некорректные параметры файла');
       m.fileTx = { id: msg.id, size: msg.size, chunks: msg.chunks, next: 0, bytes: 0, startedAt: now };
       const out = {
         type: 'file.start', from: fromId, fromName, at: now,

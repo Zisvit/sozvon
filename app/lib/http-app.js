@@ -292,7 +292,8 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
           return;
         }
         const v = getVersionInfo();
-        sendJson(res, 200, { ok: true, service: 'voice-call', version: v.version, commit: v.commit });
+        const roomList = typeof rooms.listRooms === 'function' ? rooms.listRooms() : [];
+        sendJson(res, 200, { ok: true, service: 'voice-call', version: v.version, commit: v.commit, rooms: roomList.length, sfu: !!config.livekitEnabled });
         return;
       }
 
