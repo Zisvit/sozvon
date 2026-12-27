@@ -460,10 +460,17 @@ function showEndedReason(reason, message) {
   }
 }
 
+let connBannerTimer = null;
 function handleConnection(detail) {
   const copy = CONN_COPY[detail.state] || CONN_COPY.connecting;
   setStatus(connPill, copy.tone, copy.label);
-  connBanner.hidden = !copy.banner;
+  clearTimeout(connBannerTimer);
+  connBannerTimer = null;
+  if (copy.banner) {
+    connBannerTimer = setTimeout(() => { connBanner.hidden = false; }, 1800);
+  } else {
+    connBanner.hidden = true;
+  }
 }
 
 function updateHostPresence(online) {

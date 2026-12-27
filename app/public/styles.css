@@ -2695,8 +2695,7 @@ body.lite-mode *, body.lite-mode *::before, body.lite-mode *::after { animation:
 @media (max-width:380px){.net-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .topbar .status-pill,.topbar .net-pill,.topbar .elapsed{margin-top:2px}
 /* snow caps on windows/cards */
-.snow-cap{position:absolute;top:-12px;left:2px;width:calc(100% - 4px);height:30px;pointer-events:none;z-index:0;border-radius:0;overflow:visible}
-html[data-lite="1"] .snow-cap, body.lite-mode .snow-cap{display:none !important}
+/* snow-cap old rule removed */
 /* Palettes */
 :root[data-palette="amber"]{
   --accent:#f0b35a; --accent-2:#ffd18a; --accent-soft:rgba(240,179,90,.16);
@@ -2793,7 +2792,7 @@ body.page--room .chat-log{max-height:min(34vh,320px);min-height:140px}
 }
 /* garland spacing */
 main{padding-top:10px}
-.snow-cap{position:absolute;top:-34px;left:2px;width:calc(100% - 4px);height:38px;pointer-events:none;z-index:0;border-radius:0;overflow:visible;background:transparent !important;border:none !important;box-shadow:none !important}
+/* snow-cap old rule removed */
 .brand__mark-img{display:block;width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
 /* anti-overlap layout fixes */
 .topbar{position:relative !important;top:auto !important;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:0 !important;padding-top:56px;z-index:30}
@@ -3007,7 +3006,7 @@ html[data-bg="image"] body::after, html[data-bg="color"] body::after, html[data-
 .topbar{background:transparent !important}
 
 /* snow caps */
-.snow-cap{position:absolute;top:-26px !important;height:28px !important;left:6px !important;width:calc(100% - 12px) !important;z-index:3 !important;pointer-events:auto;filter: drop-shadow(0 2px 2px rgba(255,255,255,.08));background:transparent !important;border:0 !important;box-shadow:none !important}
+/* snow-cap old rule removed */
 .snow-fall-particle{position:fixed;z-index:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 35%, rgba(255,255,255,.98), rgba(255,255,255,.75) 60%, rgba(255,255,255,.2) 100%);box-shadow:0 0 6px rgba(255,255,255,.35);animation:snow-drop var(--fall-dur,1.2s) ease-in forwards}
 @keyframes snow-drop{0%{transform:translate3d(0,0,0) scale(1); opacity:.9}80%{opacity:.75}100%{transform:translate3d(var(--fall-x,12px), 70px,0) scale(.7); opacity:0}}
 
@@ -3178,7 +3177,7 @@ body::before{opacity:.035}
 .garland .garland__glass{animation:garland-twinkle 2.8s ease-in-out infinite !important}
 .garland__bulb.is-broken .garland__glass{animation:none !important}
 @keyframes garland-twinkle{0%,100%{opacity:.58}50%{opacity:1}}
-.snow-cap{pointer-events:none !important;filter:none !important}
+/* snow-cap old rule removed */
 /* Keep voice and screen volume sliders reachable while video is shown */
 .tile--has-video .tile__volume{display:flex}
 /* Fullscreen video: no ancestor blur / glass overlays */
@@ -3441,3 +3440,35 @@ body.page--room .chat-log:empty + .empty-note{flex:1 1 auto;display:flex;align-i
 .palette-rgb__input{width:38px;height:28px;border:none;background:transparent;padding:0;cursor:pointer}
 .palette-rgb__input::-webkit-color-swatch-wrapper{padding:0}
 .palette-rgb__input::-webkit-color-swatch{border-radius:8px;border:1px solid var(--line-strong)}
+
+/* Snow cap: sits on rounded panel top */
+.snow-cap{
+  position:absolute !important;
+  top:-52px !important;
+  left:0 !important;
+  width:100% !important;
+  height:60px !important;
+  pointer-events:auto;
+  z-index:3 !important;
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+  filter:drop-shadow(0 2px 2px rgba(180,210,235,.10));
+  overflow:visible !important;
+}
+
+/* Customization modes */
+html[data-snow="0"] .snow-cap{display:none !important}
+html[data-compact="1"] .stage,
+html[data-compact="1"] .sidebar .card,
+html[data-compact="1"] .panel{padding:12px}
+html[data-compact="1"] .topbar{padding:8px 12px}
+html[data-compact="1"] .chat-log{max-height:32vh}
+html[data-compact="1"] .tile{padding:8px}
+html[data-compact="1"] .btn{padding:8px 10px}
+html[data-bigtext="1"]{font-size:18px}
+html[data-bigtext="1"] .btn{font-size:1rem}
+html[data-bigtext="1"] .chat-msg__text{font-size:1rem;line-height:1.45}
+html[data-bigtext="1"] input,
+html[data-bigtext="1"] textarea,
+html[data-bigtext="1"] select{font-size:1rem}

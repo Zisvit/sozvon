@@ -398,15 +398,25 @@ function showEnded(title, text, { retry = false, primaryLabel = 'Создать 
   announce(`${title}. ${text || ''}`);
 }
 
+function timerKey() {
+  const rid = new URLSearchParams(location.search).get('roomId') || 'active';
+  return `sozvon.callStartedAt.${rid}`;
+}
 function stopTimer() {
   if (elapsedTimer) {
     clearInterval(elapsedTimer);
     elapsedTimer = null;
   }
 }
+function clearTimerStart() { try { sessionStorage.removeItem(timerKey()); } catch {} }
 
 function startTimer() {
-  const startedAt = Date.now();
+  let startedAt = Date.now();
+  try {
+    const saved = Number(sessionStorage.getItem(timerKey()) || 0);
+    if (saved > 0 && (Date.now() - saved) < 24 * 60 * 60 * 1000) startedAt = saved;
+    else sessionStorage.setItem(timerKey(), String(startedAt));
+  } catch {}
   const elapsed = $('#elapsed');
   const tick = () => {
     if (elapsed) elapsed.textContent = formatDuration(Date.now() - startedAt);
@@ -444,6 +454,7 @@ function handleEnded(reason, message) {
     case 'host_ended':
     case 'host_timeout':
     case 'closed':
+      clearTimerStart();
       showEnded('Звонок завершён', message || 'Звонок завершён.', {});
       break;
     default:
@@ -451,21 +462,29 @@ function handleEnded(reason, message) {
   }
 }
 
+let connBannerTimer = null;
 function handleConnection(state) {
   if (!pill) return;
+  const showBanner = (show) => {
+    if (!connBanner) return;
+    clearTimeout(connBannerTimer);
+    connBannerTimer = null;
+    if (show) connBannerTimer = setTimeout(() => { if (connBanner) connBanner.hidden = false; }, 1800);
+    else connBanner.hidden = true;
+  };
   if (state === 'online') {
     setStatus(pill, 'live', 'На связи');
-    if (connBanner) connBanner.hidden = true;
+    showBanner(false);
   } else if (state === 'connecting') {
     setStatus(pill, 'connecting', 'Подключение…');
-    if (connBanner) connBanner.hidden = true;
+    showBanner(false);
   } else if (state === 'reconnecting') {
     setStatus(pill, 'warn', 'Переподключение…');
-    if (connBanner) connBanner.hidden = false;
+    showBanner(true);
   } else if (state === 'closed') {
     stopRingtone();
     setStatus(pill, 'offline', 'Отключено');
-    if (connBanner) connBanner.hidden = true;
+    showBanner(false);
   }
 }
 
@@ -1051,6 +1070,26 @@ if (liteModeToggle) {
       setTimeout(() => location.reload(), 350);
     }
   });
+}
+
+// Extra customization toggles
+const snowCapsToggle = $('#snowCapsToggle');
+if (snowCapsToggle) {
+  const sync = () => { const on = getSnowCapsEnabled(); snowCapsToggle.checked = on; snowCapsToggle.setAttribute('aria-checked', String(on)); };
+  snowCapsToggle.addEventListener('change', () => { setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); toast(snowCapsToggle.checked ? 'Снег на панелях включён (обнови страницу для полного эффекта)' : 'Снег на панелях выключен', 'info'); });
+  sync();
+}
+const compactModeToggle = $('#compactModeToggle');
+if (compactModeToggle) {
+  const sync = () => { const on = getCompactMode(); compactModeToggle.checked = on; compactModeToggle.setAttribute('aria-checked', String(on)); };
+  compactModeToggle.addEventListener('change', () => { setCompactMode(!!compactModeToggle.checked); sync(); });
+  sync();
+}
+const bigTextToggle = $('#bigTextToggle');
+if (bigTextToggle) {
+  const sync = () => { const on = getBigText(); bigTextToggle.checked = on; bigTextToggle.setAttribute('aria-checked', String(on)); };
+  bigTextToggle.addEventListener('change', () => { setBigText(!!bigTextToggle.checked); sync(); });
+  sync();
 }
 
 // Palette picker

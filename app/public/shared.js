@@ -234,6 +234,18 @@ export function setLiteMode(enabled) {
 }
 
 const PALETTE_KEY = 'sozvon.palette';
+const SNOW_KEY = 'sozvon.snowCaps';
+const COMPACT_KEY = 'sozvon.compact';
+const BIGTEXT_KEY = 'sozvon.bigText';
+export function getSnowCapsEnabled(){ try { return localStorage.getItem(SNOW_KEY) !== '0'; } catch { return true; } }
+export function setSnowCapsEnabled(v){ const on=!!v; try{localStorage.setItem(SNOW_KEY,on?'1':'0');}catch{} applySnowCapsEnabled(on); return on; }
+export function applySnowCapsEnabled(on=getSnowCapsEnabled()){ document.documentElement.dataset.snow = on ? '1' : '0'; return on; }
+export function getCompactMode(){ try { return localStorage.getItem(COMPACT_KEY) === '1'; } catch { return false; } }
+export function setCompactMode(v){ const on=!!v; try{localStorage.setItem(COMPACT_KEY,on?'1':'0');}catch{} applyCompactMode(on); return on; }
+export function applyCompactMode(on=getCompactMode()){ document.documentElement.dataset.compact = on ? '1':'0'; return on; }
+export function getBigText(){ try { return localStorage.getItem(BIGTEXT_KEY) === '1'; } catch { return false; } }
+export function setBigText(v){ const on=!!v; try{localStorage.setItem(BIGTEXT_KEY,on?'1':'0');}catch{} applyBigText(on); return on; }
+export function applyBigText(on=getBigText()){ document.documentElement.dataset.bigtext = on ? '1':'0'; return on; }
 const ACCENT_KEY = 'sozvon.accent';
 function hexToRgb(hex){
   const m = String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
@@ -695,6 +707,7 @@ export function initSeasonalDecor() {
 
 function initSnowCaps() {
   if (isLiteMode()) return;
+  try { if (localStorage.getItem('sozvon.snowCaps') === '0') return; } catch {}
   // snow sits only on main stage (not on chat/settings/entry/buttons)
   const cards = Array.from(document.querySelectorAll('.stage'));
   const caps = [];
@@ -705,42 +718,64 @@ function initSnowCaps() {
     c.className = 'snow-cap';
     c.setAttribute('aria-hidden', 'true');
     card.appendChild(c);
-    caps.push({ card, c, ctx: c.getContext('2d'), h: [] });
+    caps.push({ card, c, ctx: c.getContext('2d'), h: [], n: [], bump: [], warmup: 6 });
   }
+
   function sizeCap(cap) {
+    const r = getComputedStyle(cap.card);
+    const radius = parseFloat(r.borderTopLeftRadius) || 0;
+    const radiusR = parseFloat(r.borderTopRightRadius) || radius;
+    cap.c.style.borderTopLeftRadius = radius + 'px';
+    cap.c.style.borderTopRightRadius = radiusR + 'px';
+    cap.c.style.left = '0px';
+    cap.c.style.width = '100%';
     const w = Math.max(60, Math.floor(cap.card.clientWidth));
-    const h = 38;
+    const h = 60;
     if (cap.c.width !== w || cap.c.height !== h) {
       cap.c.width = w; cap.c.height = h;
-      cap.h = Array.from({length:w}, (_,i) => 1.2 + Math.random()*2.8 + Math.sin(i*0.17)*0.8);
+      // больше снега и более естественный рельеф
+      cap.h = Array.from({length:w}, (_,i) => 10 + Math.random()*12 + Math.sin(i*0.10)*2.8 + Math.sin(i*0.035)*3.5);
       cap.n = Array.from({length:w}, () => Math.random());
       cap.bump = Array.from({length:w}, () => Math.random());
+      cap.warmup = 6;
     }
   }
+
   function draw(cap) {
     const {c, ctx, h} = cap;
+    if (!ctx) return;
     ctx.clearRect(0,0,c.width,c.height);
     const base = c.height;
-    const edgePad = 14;
-    const surfaceY = base - 2; // keep snow above window edge, no solid block on it
+    const radius = parseFloat(cap.c.style.borderTopLeftRadius) || 0;
+    const edgePad = Math.max(18, Math.min(40, Math.floor(c.width * 0.06), radius + 12));
+    // снег лежит на верхней кромке панели: у закруглений чуть приподнят
+    const baseY = base - 5;
     const pts = [];
     for (let x=0;x<c.width;x++) {
       const t = Math.min(x, c.width - 1 - x);
-      const taper = Math.min(1, t / edgePad);
-      const smoothTaper = taper * taper * (3 - 2 * taper);
-      const pile = Math.max(0, (h[x]||0) * smoothTaper);
-      const noise = ((cap.n[x]||0)-0.5) * 0.5 * smoothTaper;
-      pts[x] = surfaceY - Math.max(0, pile + noise);
+      // подъём у скруглённых углов, чтобы снег "обнимал" радиус
+      const cornerZone = Math.max(0, edgePad - t);
+      const cornerLift = cornerZone > 0 ? Math.pow(cornerZone / edgePad, 1.6) * Math.min(10, radius * 0.45 + 4) : 0;
+      const taper = Math.min(1, t / Math.max(12, edgePad * 0.8));
+      const smoothTaper = 0.62 + 0.38 * (taper * taper * (3 - 2 * taper));
+      const pile = Math.max(0, (h[x] || 0) * smoothTaper + cornerLift);
+      const noise = ((cap.n[x]||0)-0.5) * 0.9;
+      pts[x] = baseY - Math.max(0.5, pile + noise);
     }
-    // gentle 3-tap smoothing so the silhouette has no 1px spikes
-    const smooth = pts.slice();
-    for (let x=1;x<c.width-1;x++) smooth[x] = pts[x-1]*0.25 + pts[x]*0.5 + pts[x+1]*0.25;
-    for (let x=0;x<c.width;x++) pts[x] = smooth[x];
-    // soft snow body (fades to transparent near base to avoid "white trapezoid")
+    // smoothing
+    let smooth = pts.slice();
+    for (let pass=0; pass<3; pass++) {
+      const next = smooth.slice();
+      for (let x=1;x<c.width-1;x++) next[x] = smooth[x-1]*0.2 + smooth[x]*0.6 + smooth[x+1]*0.2;
+      smooth = next;
+    }
+    for (let x=0;x<c.width;x++) pts[x] = Math.min(baseY, smooth[x]);
+
     const bodyGrad = ctx.createLinearGradient(0, 0, 0, base);
-    bodyGrad.addColorStop(0,'rgba(255,255,255,0.92)');
-    bodyGrad.addColorStop(0.55,'rgba(255,255,255,0.78)');
-    bodyGrad.addColorStop(1,'rgba(255,255,255,0.0)');
+    bodyGrad.addColorStop(0,'rgba(255,255,255,0.98)');
+    bodyGrad.addColorStop(0.35,'rgba(248,252,255,0.94)');
+    bodyGrad.addColorStop(0.72,'rgba(232,242,250,0.62)');
+    bodyGrad.addColorStop(1,'rgba(232,242,250,0.0)');
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
     ctx.moveTo(0, base);
@@ -756,35 +791,45 @@ function initSnowCaps() {
     ctx.closePath();
     ctx.fill();
 
-    // soft highlight along top edge
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = 1;
+    // мягкая тень под сугробом (объём)
+    ctx.strokeStyle = 'rgba(180,205,225,0.18)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
+    ctx.moveTo(0, Math.min(base-1, pts[0]+5));
     for (let x=1;x<c.width;x++) {
-      const prevX = x-1;
-      const midX = (prevX + x) / 2;
-      const midY = (pts[prevX] + pts[x]) / 2;
-      if (x===1) ctx.moveTo(0, pts[0]);
-      ctx.quadraticCurveTo(prevX, pts[prevX], midX, midY);
+      const prevX=x-1; const midX=(prevX+x)/2; const midY=(pts[prevX]+pts[x])/2 + 5;
+      ctx.quadraticCurveTo(prevX, Math.min(base-1, pts[prevX]+5), midX, Math.min(base-1, midY));
     }
     ctx.stroke();
 
-    // fluffy bumps on top (texture), subtle
-    for (let x=6;x<c.width-6;x+=4) {
+    // верхний контур
+    ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, pts[0]+1);
+    for (let x=1;x<c.width;x++) {
+      const prevX=x-1; const midX=(prevX+x)/2; const midY=(pts[prevX]+pts[x])/2 + 1;
+      ctx.quadraticCurveTo(prevX, pts[prevX]+1, midX, midY);
+    }
+    ctx.stroke();
+
+    // пушистые бугорки
+    for (let x=10;x<c.width-10;x+=7) {
       const t = Math.min(x, c.width - 1 - x);
       const taper = Math.min(1, t / edgePad);
       const smoothTaper = taper * taper * (3 - 2 * taper);
       const pile = Math.max(0, (h[x]||0) * smoothTaper);
-      if (pile > 2.2) {
+      if (pile > 2.0 && (cap.bump[x]||0) > 0.45) {
         const topY = pts[x];
-        const r = (1.0 + (cap.bump[x]||0)*1.5) * (0.6 + smoothTaper*0.4);
-        ctx.fillStyle = `rgba(255,255,255,${0.18 + (cap.n[x]||0)*0.20})`;
+        const r2 = (1.2 + (cap.bump[x]||0)*2.2) * (0.7 + smoothTaper*0.3);
+        ctx.fillStyle = `rgba(255,255,255,${0.12 + (cap.n[x]||0)*0.22})`;
         ctx.beginPath();
-        ctx.arc(x, topY + r*0.4, r, Math.PI, Math.PI*2);
+        ctx.arc(x, topY + r2*0.55, r2, Math.PI, Math.PI*2);
         ctx.fill();
       }
     }
   }
+
   function spawnFallingSnow(cap, x, amount, edgeSide = 0) {
     if (!cap || amount < 0.8) return;
     if (cap.warmup > 0) return; // no particle burst on initial load
@@ -798,7 +843,7 @@ function initSnowCaps() {
       // fall from edge, outward (not onto the window)
       const outward = edgeSide < 0 ? -(8 + Math.random()*18) : edgeSide > 0 ? (8 + Math.random()*18) : ((Math.random()*20)-10);
       const left = r.left + x + outward;
-      const top = r.top + Math.max(2, cap.c.height - (cap.h[x]||0) - 4);
+      const top = r.top + Math.max(2, cap.c.height - (cap.h[x]||0) - 8);
       p.style.left = left + 'px';
       p.style.top = top + 'px';
       p.style.width = size + 'px';
@@ -816,47 +861,31 @@ function initSnowCaps() {
   function settle() {
     settleCount++;
     for (const cap of caps) {
-      if (cap.warmup == null) cap.warmup = 4;
+      if (cap.warmup == null) cap.warmup = 6;
       sizeCap(cap);
-      const maxPile = 14;
-      for (let i=0;i<cap.h.length;i++) {
-        // gentle accumulation (smooth silhouette, no per-tick pixel jumps)
-        const drift = 0.7 + (cap.bump[i]||0) * 1.2;
-        if (Math.random() < 0.025 * drift) cap.h[i] = (cap.h[i]||0) + Math.random()*0.7 * drift;
-        // occasional wind-carved dip
-        if (Math.random() < 0.004) cap.h[i] = Math.max(0, (cap.h[i]||0) - Math.random()*0.6);
-        // edges: snow falls off the sides (only from edges)
-        const edgeDist = Math.min(i, cap.h.length - 1 - i);
-        const edgeFade = Math.min(1, edgeDist / 18);
-        if (edgeDist < 18) {
-          const before = cap.h[i] || 0;
-          cap.h[i] = before * (0.82 + edgeFade * 0.18);
-          if (edgeDist < 5) {
-            const b2 = cap.h[i];
-            cap.h[i] *= 0.62;
-            const shed = b2 - cap.h[i];
-            const side = i < cap.h.length / 2 ? -1 : 1;
-            if (shed > 1.0 && Math.random() < 0.12) spawnFallingSnow(cap, i, shed, side);
-          }
-        }
-        // too much snow -> compress/slide (no particles onto window)
-        if (cap.h[i] > maxPile) {
-          cap.h[i] = maxPile - Math.random()*2.0 - (cap.n[i]||0)*1.2;
-        }
-        // small random slides for natural silhouette (no particles in middle)
-        if (cap.h[i] > 9 && Math.random() < 0.03) cap.h[i] *= 0.88 + Math.random()*0.08;
-        // smoothing but keep texture
-        if (i>0) cap.h[i] = cap.h[i]*0.72 + cap.h[i-1]*0.28;
-        if (i<cap.h.length-1) cap.h[i] = cap.h[i]*0.9 + cap.h[i+1]*0.1;
+      const max = 26;
+      for (let i=1;i<cap.h.length-1;i++) {
+        if (cap.h[i] > max) { const excess=(cap.h[i]-max)*0.2; cap.h[i]-=excess; cap.h[i-1]+=excess*0.5; cap.h[i+1]+=excess*0.5; }
+        const avg=(cap.h[i-1]+cap.h[i]+cap.h[i+1])/3;
+        cap.h[i]+= (avg-cap.h[i]) * 0.16;
       }
+      // оседание: чуть больше снега остаётся
+      for (let i=0;i<cap.h.length;i++) {
+        const settleRate = cap.warmup > 0 ? 0.0008 : 0.00035;
+        cap.h[i] *= (1 - settleRate);
+        // лёгкое пополнение (снег продолжает падать)
+        if (cap.warmup <= 0 && Math.random() < 0.025) cap.h[i] = Math.min(28, cap.h[i] + 0.55 + Math.random()*0.55);
+        if (cap.h[i] < 0.8) cap.h[i] = 0.8;
+      }
+      if (cap.warmup > 0) cap.warmup -= 1;
       draw(cap);
-      if (cap.warmup > 0) cap.warmup--;
     }
   }
-  // warmup: build shape without visible particle burst
-  settle();
-  settle();
+
+  for (const cap of caps) { sizeCap(cap); draw(cap); }
+  // мягкое оседание, реже и меньше
   const timer = setInterval(settle, 2200);
+
   // erase with mouse/touch (bigger radius)
   function eraseAt(clientX, clientY) {
     for (const cap of caps) {
@@ -878,12 +907,16 @@ function initSnowCaps() {
   window.addEventListener('pointermove', (e)=>{ if (down) eraseAt(e.clientX,e.clientY); else {
     for (const cap of caps){ const r=cap.c.getBoundingClientRect(); if(e.clientX>=r.left-10&&e.clientX<=r.right+10&&e.clientY>=r.top-12&&e.clientY<=r.bottom+10){ eraseAt(e.clientX,e.clientY); break; } }
   } });
+  window.addEventListener('resize', () => { for (const cap of caps) { sizeCap(cap); draw(cap); } });
   void timer;
 }
 
 // apply saved palette early
 try { applyPalette(); } catch {}
 try { applyBackground(); } catch {}
+try { applyCompactMode(); } catch {}
+try { applyBigText(); } catch {}
+try { applySnowCapsEnabled(); } catch {}
 
 let notifyCtx = null;
 export function playNotifySound() {

@@ -1909,12 +1909,12 @@ export class CallEngine {
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.35;
+      analyser.smoothingTimeConstant = 0.25;
       source.connect(analyser);
       this.audioCtx = ctx;
       this.analyser = analyser;
       this.speakBuf = new Uint8Array(analyser.fftSize);
-      this.speakTimer = window.setInterval(() => this.detectSpeaking(), 250);
+      this.speakTimer = window.setInterval(() => this.detectSpeaking(), 180);
     } catch {
       this.teardownSpeakingDetector();
     }
@@ -1930,7 +1930,9 @@ export class CallEngine {
         sum += v * v;
       }
       const rms = Math.sqrt(sum / this.speakBuf.length);
-      const speaking = rms > 0.035;
+      // Более чувствительный порог + гистерезис, чтобы ловить тихую речь без дребезга.
+      const on = this.self.speaking ? 0.008 : 0.014;
+      const speaking = rms > on;
       if (speaking !== this.self.speaking) {
         this.self.speaking = speaking;
         this.emitLocal();
