@@ -24,8 +24,6 @@ import {
   setLiteMode,
   getSnowCapsEnabled,
   setSnowCapsEnabled,
-  getCompactMode,
-  setCompactMode,
   getBigText,
   setBigText,
   getPalette,

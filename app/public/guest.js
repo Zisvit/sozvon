@@ -22,7 +22,7 @@ import {
   setStatus,
   toast,
   api,
-  isLiteMode, setLiteMode, getSnowCapsEnabled, setSnowCapsEnabled, getCompactMode, setCompactMode, getBigText, setBigText,
+  isLiteMode, setLiteMode, getSnowCapsEnabled, setSnowCapsEnabled, getBigText, setBigText,
   getPalette, setPalette, getCustomAccent, setCustomAccent,
   applyBackground, setBackground,
   initLayoutControls,
