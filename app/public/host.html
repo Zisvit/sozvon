@@ -49,10 +49,12 @@
               <option value="50">50 чел.</option>
             </select>
           </label>
-          <label class="switch switch--compact" title="Комната не исчезнет после перезапуска и будет всегда показываться">
-            <input id="publicRoomPersistent" type="checkbox">
-            <span class="switch__ui" aria-hidden="true"></span>
-            <span class="switch__label">Постоянная</span>
+          <label class="setting-toggle setting-toggle--inline" for="publicRoomPersistent" title="Комната не исчезнет после перезапуска и будет всегда показываться">
+            <span class="setting-toggle__label">Постоянная</span>
+            <span class="switch">
+              <input id="publicRoomPersistent" type="checkbox" role="switch">
+              <span class="switch__track" aria-hidden="true"></span>
+            </span>
           </label>
           <button id="publicCreateRoomBtn" class="btn btn--primary" type="button">Создать комнату</button>
         </div>
@@ -114,10 +116,12 @@
                   <option value="50">50 чел.</option>
                 </select>
               </label>
-              <label class="switch switch--compact" title="Комната будет всегда отображаться, а ссылка останется статичной">
-                <input id="roomPersistent" type="checkbox">
-                <span class="switch__ui" aria-hidden="true"></span>
-                <span class="switch__label">Постоянная</span>
+              <label class="setting-toggle setting-toggle--inline" for="roomPersistent" title="Комната будет всегда отображаться, а ссылка останется статичной">
+                <span class="setting-toggle__label">Постоянная</span>
+                <span class="switch">
+                  <input id="roomPersistent" type="checkbox" role="switch">
+                  <span class="switch__track" aria-hidden="true"></span>
+                </span>
               </label>
               <button id="createRoomBtn" class="btn btn--primary" type="button">
                 <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
