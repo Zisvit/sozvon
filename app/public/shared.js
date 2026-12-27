@@ -727,10 +727,10 @@ function initSnowCaps() {
     const radiusR = parseFloat(r.borderTopRightRadius) || radius;
     cap.c.style.borderTopLeftRadius = radius + 'px';
     cap.c.style.borderTopRightRadius = radiusR + 'px';
-    cap.c.style.left = '0px';
-    cap.c.style.width = '100%';
-    const w = Math.max(60, Math.floor(cap.card.clientWidth));
-    const h = 64;
+    cap.c.style.left = '2px';
+    cap.c.style.width = 'calc(100% - 4px)';
+    const w = Math.max(60, Math.floor(cap.card.clientWidth - 4));
+    const h = 69;
     if (cap.c.width !== w || cap.c.height !== h) {
       cap.c.width = w; cap.c.height = h;
       // больше снега и более естественный рельеф
@@ -749,7 +749,7 @@ function initSnowCaps() {
     const radius = Math.max(parseFloat(cap.c.style.borderTopLeftRadius) || 0, parseFloat(cap.c.style.borderTopRightRadius) || 0);
     const edgePad = Math.max(24, Math.min(56, Math.floor(c.width * 0.08), radius + 18));
     // снег лежит на верхней кромке панели: у закруглений чуть приподнят
-    const baseY = base - 6;
+    const baseY = base - 11;
     const pts = [];
     for (let x=0;x<c.width;x++) {
       const t = Math.min(x, c.width - 1 - x);
@@ -946,4 +946,86 @@ export function playNotifySound() {
     osc.start(now);
     osc.stop(now + 0.3);
   } catch { /* ignore */ }
+}
+
+/* Layout presets / visibility */
+const LAYOUT_KEY = 'sozvon.layout.v1';
+const LAYOUT_DEFAULT = { preset: 'classic', showChat: true, showScreen: true, showMetrics: true, swap: false };
+export function getLayoutPrefs() {
+  try { return { ...LAYOUT_DEFAULT, ...(JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {}) }; }
+  catch { return { ...LAYOUT_DEFAULT }; }
+}
+export function setLayoutPrefs(patch) {
+  const next = { ...getLayoutPrefs(), ...(patch || {}) };
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch {}
+  applyLayoutPrefs(next);
+  return next;
+}
+export function applyLayoutPrefs(prefs = getLayoutPrefs()) {
+  const p = { ...LAYOUT_DEFAULT, ...(prefs || {}) };
+  document.documentElement.dataset.layout = p.preset || 'classic';
+  const setShow = (sel, on) => { document.querySelectorAll(sel).forEach((el) => { el.hidden = !on; el.style.display = on ? '' : 'none'; }); };
+  // chat
+  setShow('.chat-card, #chatPanel, .chat-panel', !!p.showChat);
+  // screen
+  setShow('#screenCard, .screen-card, [data-layout="screen"]', !!p.showScreen);
+  // metrics
+  setShow('.net-metrics, #netMetrics', !!p.showMetrics);
+  // swap main/sidebar
+  const shell = document.querySelector('.room-shell, .call-shell, .guest-call');
+  if (shell) shell.classList.toggle('layout-swap', !!p.swap);
+  // presets
+  const main = document.querySelector('.room-main, .call-main');
+  const side = document.querySelector('.room-side, .call-side, .sidebar');
+  if (main && side) {
+    main.style.order = p.swap ? '2' : '';
+    side.style.order = p.swap ? '1' : '';
+  }
+  if (p.preset === 'focus-screen') {
+    setShow('#screenCard, .screen-card, [data-layout="screen"]', true);
+    document.querySelectorAll('#screenCard, .screen-card').forEach(el => { el.style.maxWidth = '100%'; });
+  }
+  if (p.preset === 'focus-chat') {
+    document.querySelectorAll('.chat-card').forEach(el => { el.style.minHeight = '55vh'; });
+  } else {
+    document.querySelectorAll('.chat-card').forEach(el => { el.style.minHeight = ''; });
+  }
+  if (p.preset === 'stack') {
+    document.querySelectorAll('.room-shell, .call-shell, .guest-call').forEach(el => { el.style.gridTemplateColumns = '1fr'; });
+  } else {
+    document.querySelectorAll('.room-shell, .call-shell, .guest-call').forEach(el => { el.style.gridTemplateColumns = ''; });
+  }
+}
+export function initLayoutControls() {
+  const prefs = getLayoutPrefs();
+  applyLayoutPrefs(prefs);
+  const byId = (id) => document.getElementById(id);
+  const chat = byId('layoutShowChat');
+  const screen = byId('layoutShowScreen');
+  const metrics = byId('layoutShowMetrics');
+  const swap = byId('layoutSwap');
+  const sync = () => {
+    const p = getLayoutPrefs();
+    if (chat) chat.checked = !!p.showChat;
+    if (screen) screen.checked = !!p.showScreen;
+    if (metrics) metrics.checked = !!p.showMetrics;
+    if (swap) swap.checked = !!p.swap;
+    document.querySelectorAll('[data-layout-preset]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-layout-preset') === p.preset));
+  };
+  sync();
+  chat?.addEventListener('change', () => { setLayoutPrefs({ showChat: !!chat.checked }); sync(); });
+  screen?.addEventListener('change', () => { setLayoutPrefs({ showScreen: !!screen.checked }); sync(); });
+  metrics?.addEventListener('change', () => { setLayoutPrefs({ showMetrics: !!metrics.checked }); sync(); });
+  swap?.addEventListener('change', () => { setLayoutPrefs({ swap: !!swap.checked }); sync(); });
+  document.getElementById('layoutPresets')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-layout-preset]');
+    if (!btn) return;
+    const preset = btn.getAttribute('data-layout-preset');
+    const patch = { preset };
+    if (preset === 'classic') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false });
+    if (preset === 'focus-screen') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false });
+    if (preset === 'focus-chat') Object.assign(patch, { showChat:true, showScreen:false, showMetrics:false, swap:true });
+    if (preset === 'stack') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false });
+    setLayoutPrefs(patch); sync();
+  });
 }

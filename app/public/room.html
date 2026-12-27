@@ -252,6 +252,19 @@
           </span>
         </label>
         <div class="setting-toggle setting-toggle--stack">
+          <span class="setting-toggle__label">Шаблон layout</span>
+          <div class="layout-presets" id="layoutPresets">
+            <button type="button" class="btn btn--ghost btn--sm" data-layout-preset="classic">Классика</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-layout-preset="focus-screen">Экран</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-layout-preset="focus-chat">Чат</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-layout-preset="stack">Стек</button>
+          </div>
+        </div>
+        <label class="setting-toggle"><span class="setting-toggle__label">Показать чат</span><input id="layoutShowChat" class="setting-toggle__input" type="checkbox" checked></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Показать экран</span><input id="layoutShowScreen" class="setting-toggle__input" type="checkbox" checked></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Показать метрики</span><input id="layoutShowMetrics" class="setting-toggle__input" type="checkbox" checked></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Поменять панели местами</span><input id="layoutSwap" class="setting-toggle__input" type="checkbox"></label>
+        <div class="setting-toggle setting-toggle--stack">
           <span class="setting-toggle__label">Палитра</span>
           <div class="palette-picker" id="palettePicker" aria-label="Палитра интерфейса">
             <button type="button" class="palette-swatch" data-palette="graphite" title="Графит" aria-label="Графит"></button>

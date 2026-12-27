@@ -24,6 +24,7 @@ import {
   api,
   isLiteMode, setLiteMode, getSnowCapsEnabled, setSnowCapsEnabled, getCompactMode, setCompactMode, getBigText, setBigText,
   getPalette, setPalette, getCustomAccent, setCustomAccent,
+  initLayoutControls,
 } from './shared.js';
 import { CallEngine } from './call-engine.js';
 import { FileShare } from './file-share.js';
@@ -605,12 +606,11 @@ async function appendChatMessage(msg) {
     if (chatKey) { try { text = await decryptChat(chatKey, text); } catch { text = '[не удалось расшифровать сообщение]'; } }
     else { text = '[зашифрованное сообщение: нет ключа]'; }
   }
-  const actions = h('div', { class: 'chat-msg__actions' });
-  actions.appendChild(h('button', { type:'button', class:'chat-msg__action', 'data-action':'copy' }, 'Копировать'));
-  if (self && msgId) {
-    actions.appendChild(h('button', { type:'button', class:'chat-msg__action', 'data-action':'edit' }, 'Изменить'));
-    actions.appendChild(h('button', { type:'button', class:'chat-msg__action chat-msg__action--danger', 'data-action':'delete' }, 'Удалить'));
-  }
+  const menu = h('div', { class: 'chat-msg__menu', hidden: '' });
+  const mkAction = (action, label, danger=false) => h('button', { type:'button', class:`chat-msg__menu-item${danger?' chat-msg__menu-item--danger':''}`, 'data-action': action }, label);
+  menu.appendChild(mkAction('reply', 'Ответить'));
+  menu.appendChild(mkAction('copy', 'Копировать'));
+  if (self && msgId) { menu.appendChild(mkAction('edit', 'Изменить')); menu.appendChild(mkAction('delete', 'Удалить', true)); }
   const row = h('article', { class:`chat-msg${self ? ' chat-msg--self' : ''}`, 'data-msg-id': msgId, 'data-self': self ? '1':'0' },
     h('div', { class:'chat-msg__meta' },
       h('span', { class:'chat-msg__name' }, self ? 'Вы' : name),
@@ -618,13 +618,28 @@ async function appendChatMessage(msg) {
       msg?.editedAt ? h('span', { class:'chat-msg__edited' }, 'изменено') : null,
     ),
     h('p', { class:'chat-msg__text' }, text),
-    actions,
+    menu,
   );
   row._plainText = text;
+  row._fromName = name;
   row.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-action]'); if (!btn) return;
+    const btn = e.target.closest('[data-action]');
+    if (!btn) {
+      const wasOpen = !menu.hidden;
+      chatLog?.querySelectorAll('.chat-msg__menu').forEach((m) => { m.hidden = true; });
+      menu.hidden = wasOpen;
+      return;
+    }
+    e.stopPropagation();
+    menu.hidden = true;
     const action = btn.getAttribute('data-action');
     if (action === 'copy') return copyTextSafe(row._plainText || '');
+    if (action === 'reply') {
+      const who = self ? 'Вы' : (row._fromName || 'Участник');
+      const snippet = String(row._plainText || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (chatInput) { chatInput.value = `↪ ${who}: ${snippet}\n`; chatInput.focus(); chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length); }
+      return;
+    }
     if (action === 'edit' && self && msgId) return setChatEditMode(msgId, row._plainText || '');
     if (action === 'delete' && self && msgId) { if (!confirm('Удалить сообщение?')) return; engine?.sendChatDelete?.(msgId); }
   });
@@ -1030,6 +1045,32 @@ function initSettings() {
   paletteColor?.addEventListener('input', () => { setCustomAccent(paletteColor.value); setPalette('custom'); syncPaletteUi(); });
 }
 initSettings();
+try{initLayoutControls();}catch{}
+// suggestion
+(() => {
+  const btn = document.getElementById('suggestionSendBtn');
+  const textEl = document.getElementById('suggestionText');
+  const statusEl = document.getElementById('suggestionStatus');
+  if (!btn || !textEl) return;
+  btn.addEventListener('click', async () => {
+    const text = String(textEl.value || '').trim();
+    if (!text) { if (statusEl) statusEl.textContent = 'Напишите предложение.'; return; }
+    btn.disabled = true;
+    if (statusEl) statusEl.textContent = 'Отправка…';
+    try {
+      const { res, data } = await api('/api/suggestions', { method: 'POST', body: { text, page: location.pathname } });
+      if (res.ok && data?.ok) {
+        textEl.value = '';
+        if (statusEl) statusEl.textContent = 'Отправлено. Спасибо!';
+        toast('Предложение отправлено', 'ok');
+      } else {
+        if (statusEl) statusEl.textContent = data?.message || 'Не удалось отправить.';
+      }
+    } catch {
+      if (statusEl) statusEl.textContent = 'Нет связи с сервером.';
+    } finally { btn.disabled = false; }
+  });
+})();
 
 async function loadGuestVersion() {
   const el = document.getElementById('appVersion');
@@ -1040,3 +1081,4 @@ async function loadGuestVersion() {
   } catch { /* ignore */ }
 }
 loadGuestVersion();
+document.addEventListener('click', (e) => { if (!e.target.closest('.chat-msg')) document.querySelectorAll('.chat-msg__menu').forEach(m=>m.hidden=true); });

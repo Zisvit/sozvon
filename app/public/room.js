@@ -32,6 +32,7 @@ import {
   setPalette,
   getCustomAccent,
   setCustomAccent,
+  initLayoutControls,
   getBackground,
   setBackground,
   getProfile,
@@ -49,6 +50,7 @@ import { bindTyping, createQualityWatchdog, renderChatHistory, showTypingNote } 
 bindNetworkBanner();
 initMotion();
   initSeasonalDecor();
+try { initLayoutControls(); } catch (e) { console.warn('layout init failed', e); }
 
 const unlockAudioOnce = () => {
   requestNotifyPermission();
@@ -642,12 +644,13 @@ async function appendChatMessage(msg) {
       text = '[зашифрованное сообщение: нет ключа]';
     }
   }
-  const actions = h('div', { class: 'chat-msg__actions' });
-  const copyBtn = h('button', { type: 'button', class: 'chat-msg__action', 'data-action': 'copy' }, 'Копировать');
-  actions.appendChild(copyBtn);
+  const menu = h('div', { class: 'chat-msg__menu', hidden: '' });
+  const mkAction = (action, label, danger=false) => h('button', { type:'button', class:`chat-msg__menu-item${danger?' chat-msg__menu-item--danger':''}`, 'data-action': action }, label);
+  menu.appendChild(mkAction('reply', 'Ответить'));
+  menu.appendChild(mkAction('copy', 'Копировать'));
   if (self && msgId) {
-    actions.appendChild(h('button', { type: 'button', class: 'chat-msg__action', 'data-action': 'edit' }, 'Изменить'));
-    actions.appendChild(h('button', { type: 'button', class: 'chat-msg__action chat-msg__action--danger', 'data-action': 'delete' }, 'Удалить'));
+    menu.appendChild(mkAction('edit', 'Изменить'));
+    menu.appendChild(mkAction('delete', 'Удалить', true));
   }
   const row = h(
     'article',
@@ -660,7 +663,7 @@ async function appendChatMessage(msg) {
       msg?.editedAt ? h('span', { class: 'chat-msg__edited' }, 'изменено') : null,
     ),
     h('p', { class: 'chat-msg__text' }, text),
-    actions,
+    menu,
   );
   row._rawText = rawText;
   row._plainText = text;
@@ -668,10 +671,28 @@ async function appendChatMessage(msg) {
   row._at = msg?.at || Date.now();
   row.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-action]');
-    if (!btn) return;
+    if (!btn) {
+      // toggle menu on message tap
+      const wasOpen = !menu.hidden;
+      chatLog?.querySelectorAll('.chat-msg__menu').forEach((m) => { m.hidden = true; });
+      menu.hidden = wasOpen;
+      return;
+    }
+    e.stopPropagation();
+    menu.hidden = true;
     const action = btn.getAttribute('data-action');
     if (action === 'copy') {
       await copyTextSafe(row._plainText || '');
+      return;
+    }
+    if (action === 'reply') {
+      const who = self ? 'Вы' : (row._fromName || 'Участник');
+      const snippet = String(row._plainText || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (chatInput) {
+        chatInput.value = `↪ ${who}: ${snippet}\n`;
+        chatInput.focus();
+        chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length);
+      }
       return;
     }
     if (action === 'edit' && self && msgId) {
@@ -1368,3 +1389,5 @@ suggestionSendBtn?.addEventListener('click', async () => {
 });
 
 initChatKey().finally(() => { loadRoom(); });
+
+document.addEventListener('click', (e) => { if (!e.target.closest('.chat-msg')) document.querySelectorAll('.chat-msg__menu').forEach(m=>m.hidden=true); });
