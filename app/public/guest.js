@@ -393,7 +393,7 @@ async function loadOpenRooms() {
         openRoomId = room.roomId;
         const name = (nameInput?.value || '').trim() || (getProfile().name || '').trim();
         if (!name) { nameInput?.focus(); setJoinError('Введите имя, затем выберите комнату.'); return; }
-        startJoin(name);
+        startJoinWithName(name, { manual: true });
       });
       list.appendChild(btn);
     }

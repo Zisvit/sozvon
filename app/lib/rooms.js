@@ -276,6 +276,7 @@ export class RoomManager {
       id: randomId('room'),
       ownerId: ownerId || null,
       persistent: !!persistent,
+      open: !!open,
       token,
       tokenHash: crypto.createHash('sha256').update(token, 'utf8').digest(),
       createdAt: Date.now(),
@@ -315,7 +316,7 @@ export class RoomManager {
   }
 
   listOpenRooms() {
-    return [...this.rooms.values()].filter((r) => r.open && r.active).map((r) => this.roomSummary(r));
+    return [...this.rooms.values()].filter((r) => r.open).map((r) => this.roomSummary(r));
   }
 
   roomSummary(room) {
@@ -543,7 +544,7 @@ export class RoomManager {
     let room = token ? this.getRoomByToken(token) : null;
     if (!room && requestedRoomId) {
       const candidate = this.getRoom(requestedRoomId);
-      if (candidate && candidate.active && candidate.open) room = candidate;
+      if (candidate && candidate.open) room = candidate;
     }
     if (!room) {
       this.decline(client, 'invalid_link');
@@ -715,6 +716,10 @@ export class RoomManager {
       this.resumeFailed(client);
       return;
     }
+    if (!entry.active && room.participants.size >= room.maxParticipants - 1) {
+      this.resumeFailed(client);
+      return;
+    }
     if (!entry.active) {
       clearTimeout(entry.timer);
       room.resumeEntries.delete(key);
@@ -728,10 +733,6 @@ export class RoomManager {
       }
     }
     this._saveState();
-    if (!entry.active && room.participants.size >= room.maxParticipants - 1) {
-      this.resumeFailed(client);
-      return;
-    }
     const resumeToken = crypto.randomBytes(24).toString('base64url');
     const participant = {
       id: entry.peerId,
