@@ -103,6 +103,25 @@ export class RoomManager {
           pending: new Map(),
           resumeEntries: new Map(),
         };
+        const resumeEntries = Array.isArray(r.resumeEntries) ? r.resumeEntries : [];
+        for (const e of resumeEntries) {
+          if (!e || typeof e.key !== 'string' || !e.key) continue;
+          if (typeof e.peerId !== 'string' || !e.peerId) continue;
+          if (typeof e.name !== 'string' || !e.name) continue;
+          const expiresAt = typeof e.expiresAt === 'number' ? e.expiresAt : (typeof e.createdAt === 'number' ? e.createdAt + this.config.guestResumeMs : 0);
+          const left = expiresAt - now;
+          if (left <= 0) continue;
+          const entry = {
+            peerId: e.peerId,
+            name: e.name,
+            state: e.state && typeof e.state === 'object' ? e.state : { muted: false, speaking: false, screen: false },
+            createdAt: typeof e.createdAt === 'number' ? e.createdAt : now,
+            timer: null,
+          };
+          entry.timer = setTimeout(() => { room.resumeEntries.delete(e.key); this._saveState(); }, left);
+          entry.timer.unref?.();
+          room.resumeEntries.set(e.key, entry);
+        }
         this.rooms.set(room.id, room);
       }
       if (this.rooms.size) {
@@ -143,15 +162,40 @@ export class RoomManager {
       const data = {
         version: 1,
         savedAt: Date.now(),
-        rooms: [...this.rooms.values()].map((r) => ({
-          id: r.id,
-          token: r.token,
-          ownerId: r.ownerId || null,
-          persistent: !!r.persistent,
-          createdAt: r.createdAt,
-          active: true,
-          maxParticipants: r.maxParticipants,
-        })),
+        rooms: [...this.rooms.values()].map((r) => {
+          const resumeEntries = [...r.resumeEntries.entries()].map(([k, e]) => ({
+            key: k,
+            peerId: e.peerId,
+            name: e.name,
+            state: e.state || { muted: false, speaking: false, screen: false },
+            createdAt: e.createdAt,
+            expiresAt: e.createdAt + this.config.guestResumeMs,
+          })).filter((e) => e.expiresAt > Date.now());
+          // Активные участники (WS) при рестарте теряют соединение — сохраняем как resume,
+          // чтобы гость мог переподключиться без повторного одобрения.
+          for (const p of r.participants.values()) {
+            if (!p?.resumeTokenHash || !p?.id) continue;
+            if (resumeEntries.some((e) => e.key === p.resumeTokenHash)) continue;
+            resumeEntries.push({
+              key: p.resumeTokenHash,
+              peerId: p.id,
+              name: p.name || 'Гость',
+              state: p.state || { muted: false, speaking: false, screen: false },
+              createdAt: Date.now(),
+              expiresAt: Date.now() + this.config.guestResumeMs,
+            });
+          }
+          return {
+            id: r.id,
+            token: r.token,
+            ownerId: r.ownerId || null,
+            persistent: !!r.persistent,
+            createdAt: r.createdAt,
+            active: true,
+            maxParticipants: r.maxParticipants,
+            resumeEntries,
+          };
+        }),
       };
       const payload = JSON.stringify(data);
       const tmp = this.stateFile + '.tmp';
@@ -645,6 +689,7 @@ export class RoomManager {
     }
     clearTimeout(entry.timer);
     room.resumeEntries.delete(key);
+    this._saveState();
     if (room.participants.size >= room.maxParticipants - 1) {
       this.resumeFailed(client);
       return;
