@@ -3559,8 +3559,9 @@ html[data-lite="1"] .topbar::after{
 }
 @media (max-width: 420px) {
   .net-metric__v { font-size: 12px; }
-  .btn { min-height: 42px; }
-  .icon-btn { width: 40px; height: 40px; }
+  .btn { min-height: 44px; }
+  .btn--lg { min-height: 50px; }
+  .icon-btn { width: 44px; height: 44px; }
   .tile { min-height: 120px; }
 }
 
