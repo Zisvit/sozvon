@@ -463,6 +463,19 @@ export class CallEngine {
     ws.onerror = () => { /* onclose follows */ };
   }
 
+  _resumeStoreKey() {
+    return this.token ? `sozvon.resume.${this.token}` : '';
+  }
+  _loadResumeToken() {
+    try { const k = this._resumeStoreKey(); return k ? (sessionStorage.getItem(k) || null) : null; } catch { return null; }
+  }
+  _saveResumeToken(token) {
+    try { const k = this._resumeStoreKey(); if (k && token) sessionStorage.setItem(k, token); } catch {}
+  }
+  _clearResumeToken() {
+    try { const k = this._resumeStoreKey(); if (k) sessionStorage.removeItem(k); } catch {}
+  }
+
   onSocketOpen() {
     if (this.role === 'host') {
       this.awaitingAttach = true;
@@ -472,7 +485,14 @@ export class CallEngine {
       return;
     }
     if (this.phase === 'pending') {
-      this.send({ type: 'guest.join', token: this.token, name: this.guestName });
+      const rt = this.resumeToken || this._loadResumeToken();
+      if (rt) {
+        this.resumeToken = rt;
+        this.resuming = true;
+        this.send({ type: 'guest.resume', resumeToken: rt });
+      } else {
+        this.send({ type: 'guest.join', token: this.token, name: this.guestName });
+      }
     } else if (this.phase === 'inCall' && this.resumeToken) {
       this.resuming = true;
       this.send({ type: 'guest.resume', resumeToken: this.resumeToken });
@@ -729,6 +749,7 @@ export class CallEngine {
       case 'join.declined':
         this.terminal = true;
         this.phase = 'idle';
+        this._clearResumeToken();
         this.emit('declined', { reason: msg.reason, message: DECLINE_TEXT[msg.reason] || 'Не удалось войти в комнату.' });
         break;
       case 'kicked':
@@ -774,6 +795,7 @@ export class CallEngine {
     this.resuming = false;
     this.clearReconnect();
     this.stopPing();
+    if (this.role === 'guest' && reason !== 'reconnecting') this._clearResumeToken();
     const message = ENDED_TEXT[reason] || ENDED_TEXT.closed;
     this.emit('ended', { reason, message });
     this.inCall = false;
@@ -897,7 +919,7 @@ export class CallEngine {
       this.self.id = msg.selfId;
       if (msg.name) this.self.name = msg.name;
     }
-    if (msg.resumeToken) this.resumeToken = msg.resumeToken;
+    if (msg.resumeToken) { this.resumeToken = msg.resumeToken; this._saveResumeToken(msg.resumeToken); }
     if (Array.isArray(msg.iceServers) && msg.iceServers.length) this.iceServers = msg.iceServers;
     this.closeAllConnections({ removePeers: true });
     if (msg.livekit && msg.livekit.enabled) {

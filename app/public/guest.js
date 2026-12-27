@@ -725,6 +725,7 @@ nameInput.addEventListener('input', () => {
 cancelJoinBtn.addEventListener('click', () => {
   if (engine) {
     try { engine.cancelJoin(); } catch (err) { console.error('cancel failed', err); }
+    try { engine._clearResumeToken?.(); } catch {}
     stopEngine();
   }
   showEntry({ clearError: true });
@@ -734,6 +735,7 @@ cancelJoinBtn.addEventListener('click', () => {
 });
 
 leaveBtn.addEventListener('click', () => {
+  try { engine?._clearResumeToken?.(); } catch {}
   stopEngine();
   showEntry({ clearError: true });
   toast('Вы вышли из звонка');
