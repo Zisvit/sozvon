@@ -3382,11 +3382,6 @@ body.page--room .chat-log:empty + .empty-note{flex:1 1 auto;display:flex;align-i
 .screen-share-btn,.screen-settings-btn,.screen-preview-btn{min-height:40px}
 .chat-attach{min-width:40px;min-height:40px}
 .badge{font-size:11px}
-.topbar{padding-top:68px !important}
-@media (max-width: 720px){
-  .topbar{padding-top:62px !important}
-  .brand{margin-top:2px}
-}
 
 /* Mobile polish */
 @media (max-width: 760px){
@@ -3648,3 +3643,46 @@ html[data-compact="1"] .stage { gap: 8px; }
 .link-row--actions{display:flex;gap:8px;margin-top:10px;align-items:center}
 .link-row--actions .btn{flex:1}
 .link-row--actions #qrBtn{flex:0 0 auto;min-width:52px}
+
+/* ===== MOBILE FIX (final overrides) ===== */
+.sidebar > .card,
+.sidebar > .btn,
+.sidebar > section { width: 100%; max-width: 100%; box-sizing: border-box; }
+.sidebar .requests-card { flex: 0 0 auto !important; width: 100% !important; }
+.sidebar .link-card { width: 100% !important; }
+
+@media (max-width: 760px) {
+  .topbar {
+    padding: max(10px, env(safe-area-inset-top, 0px)) 12px 10px !important;
+    margin-top: 0 !important;
+    gap: 8px !important;
+    align-items: center !important;
+  }
+  .topbar__actions { width: auto !important; justify-content: flex-end !important; gap: 6px !important; flex-wrap: wrap; }
+  .brand__tag { display: none; }
+  .room-layout { gap: 10px !important; padding: 8px 0 16px !important; }
+  .stage-column { gap: 10px !important; }
+  .stage { margin-top: 0 !important; padding: 12px !important; }
+  .chat-card { margin-top: 0 !important; }
+  .sidebar { gap: 10px !important; }
+  .sidebar .card { margin-top: 0 !important; padding: 12px !important; }
+  .controls-card, .requests-card, .link-card, .chat-card { margin-top: 0 !important; }
+  #endRoomBtn { margin-top: 0 !important; }
+  .net-metrics { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; }
+  .net-metric { min-width: 0; padding: 6px 4px; }
+  .net-metric__k { font-size: 9px; }
+  .net-metric__v { font-size: 11px; white-space: nowrap; }
+  .chat-log { max-height: 28vh; min-height: 120px; }
+  .link-row--actions { flex-wrap: wrap; }
+  .link-row--actions .btn { flex: 1 1 120px; }
+  .empty-note { padding: 14px 10px; }
+  .stage__head { gap: 8px; align-items: flex-start; }
+  .stage__head-actions { width: 100%; }
+  .stage__head-actions .btn { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 420px) {
+  .net-metrics { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .topbar__actions .btn--sm { padding: 8px 10px; }
+  .room-title { font-size: 1.4rem; }
+}
