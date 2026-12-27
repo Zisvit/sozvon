@@ -34,11 +34,13 @@ export class RoomManager {
     this.joinAttempts = new Map(); // ip -> timestamps
     this.stateFile = config.stateFile ? path.resolve(config.stateFile) : null;
     this._saveTimer = null;
+    this._everHadRooms = false;
     this._loadState();
+    if (this.rooms.size > 0) this._everHadRooms = true;
     this._sweepTimer = setInterval(() => this.sweep(), 60_000);
     this._sweepTimer.unref?.();
     // Периодический autosave: комнаты/состояние переживают техработы и рестарты.
-    this._autosaveTimer = setInterval(() => this._saveState(), 30_000);
+    this._autosaveTimer = setInterval(() => this._saveState({ autosave: true }), 30_000);
     this._autosaveTimer.unref?.();
   }
 
@@ -51,12 +53,33 @@ export class RoomManager {
     }
   }
 
+  _readStateFile(file) {
+    try {
+      if (!file || !fs.existsSync(file)) return null;
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const rooms = Array.isArray(raw?.rooms) ? raw.rooms : [];
+      return rooms;
+    } catch {
+      return null;
+    }
+  }
+
   _loadState() {
     if (!this.stateFile) return;
     try {
-      if (!fs.existsSync(this.stateFile)) return;
-      const raw = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
-      const rooms = Array.isArray(raw?.rooms) ? raw.rooms : [];
+      let rooms = this._readStateFile(this.stateFile);
+      let source = 'state';
+      const bak = this.stateFile + '.bak';
+      // Если основной файл пуст/битый, но есть backup с комнатами — восстанавливаем.
+      if ((!rooms || rooms.length === 0)) {
+        const bakRooms = this._readStateFile(bak);
+        if (Array.isArray(bakRooms) && bakRooms.length > 0) {
+          rooms = bakRooms;
+          source = 'backup';
+          this.log(`state file empty/missing, restoring ${bakRooms.length} room(s) from backup`);
+        }
+      }
+      if (!Array.isArray(rooms)) return;
       const now = Date.now();
       for (const r of rooms) {
         if (!r || !r.id || !r.token) continue;
@@ -83,7 +106,13 @@ export class RoomManager {
         };
         this.rooms.set(room.id, room);
       }
-      if (this.rooms.size) this.log(`restored ${this.rooms.size} room(s) from state`);
+      if (this.rooms.size) {
+        this.log(`restored ${this.rooms.size} room(s) from ${source}`);
+        if (source === 'backup') {
+          // Стабилизируем восстановление в основной файл.
+          this._saveState();
+        }
+      }
     } catch (err) {
       this.log(`state load failed: ${err?.message || err}`);
     }
@@ -99,9 +128,18 @@ export class RoomManager {
     this._saveTimer.unref?.();
   }
 
-  _saveState() {
+  _saveState({ autosave = false } = {}) {
     if (!this.stateFile) return;
     try {
+      // Не даём autosave случайно затереть комнаты пустой памятью после неудачной загрузки.
+      if (autosave && this.rooms.size === 0 && !this._everHadRooms) {
+        const bak = this.stateFile + '.bak';
+        const bakRooms = this._readStateFile(bak);
+        if (Array.isArray(bakRooms) && bakRooms.length > 0) {
+          this.log('skip autosave: memory empty but backup has rooms');
+          return;
+        }
+      }
       fs.mkdirSync(path.dirname(this.stateFile), { recursive: true });
       const data = {
         version: 1,
@@ -116,8 +154,14 @@ export class RoomManager {
           maxParticipants: r.maxParticipants,
         })),
       };
+      const payload = JSON.stringify(data);
       const tmp = this.stateFile + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(data));
+      const bak = this.stateFile + '.bak';
+      // Бэкап перед перезаписью: защищает комнаты от случайной потери при техработах/рестарте.
+      try {
+        if (fs.existsSync(this.stateFile)) fs.copyFileSync(this.stateFile, bak);
+      } catch {}
+      fs.writeFileSync(tmp, payload);
       fs.renameSync(tmp, this.stateFile);
     } catch (err) {
       this.log(`state save failed: ${err?.message || err}`);
@@ -205,6 +249,7 @@ export class RoomManager {
       resumeEntries: new Map(),
     };
     this.rooms.set(room.id, room);
+    this._everHadRooms = true;
     this.log(`room created ${room.id} max=${max} owner=${ownerId ? 'yes' : 'admin'} persistent=${room.persistent ? 'yes' : 'no'}`);
     this._saveState();
     return room;
