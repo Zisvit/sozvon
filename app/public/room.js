@@ -1217,7 +1217,7 @@ function syncProfileUI() {
     if (has) { avatarPreview.src = p.avatar; avatarPreview.hidden = false; }
     else { avatarPreview.removeAttribute('src'); avatarPreview.hidden = true; }
   }
-  if (avatarFallback) avatarFallback.hidden = has;
+  if (avatarFallback) { avatarFallback.hidden = has; avatarFallback.className = `avatar-pick__fallback avatar--c${colorIndex((p.name||'Zisvit'))}`; }
 }
 syncProfileUI();
 

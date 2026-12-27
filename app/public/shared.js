@@ -949,18 +949,19 @@ export function playNotifySound() {
 const LAYOUT_KEY = 'sozvon.layout.v3';
 const LAYOUT_DEFAULT = {
   preset: 'classic', showChat: true, showScreen: true, showMetrics: true, swap: false,
-  sidebarWidth: 0, chatHeight: 0, chatWidth: 0, stageHeight: 0, stageWidth: 0, sidebarHeight: 0, stack: false, editMode: false,
-  order: { stage: 1, chat: 2, sidebar: 3 }
+  sidebarWidth: 0, chatHeight: 0, chatWidth: 0, stageHeight: 0, stageWidth: 0, sidebarHeight: 0, stack: false, editMode: false, free: false,
+  order: { stage: 1, chat: 2, sidebar: 3 },
+  pos: { stage:{l:20,t:20,w:700,h:420}, chat:{l:20,t:460,w:700,h:260}, sidebar:{l:740,t:20,w:340,h:700} }
 };
 export function getLayoutPrefs() {
   try {
     const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {};
-    return { ...LAYOUT_DEFAULT, ...raw, order: { ...LAYOUT_DEFAULT.order, ...(raw.order || {}) } };
+    return { ...LAYOUT_DEFAULT, ...raw, order: { ...LAYOUT_DEFAULT.order, ...(raw.order || {}) }, pos: { ...LAYOUT_DEFAULT.pos, ...(raw.pos||{}), stage:{...LAYOUT_DEFAULT.pos.stage,...((raw.pos||{}).stage||{})}, chat:{...LAYOUT_DEFAULT.pos.chat,...((raw.pos||{}).chat||{})}, sidebar:{...LAYOUT_DEFAULT.pos.sidebar,...((raw.pos||{}).sidebar||{})} } };
   } catch { return { ...LAYOUT_DEFAULT }; }
 }
 export function setLayoutPrefs(patch) {
   const cur = getLayoutPrefs();
-  const next = { ...cur, ...(patch || {}), order: { ...cur.order, ...((patch || {}).order || {}) } };
+  const next = { ...cur, ...(patch || {}), order: { ...cur.order, ...((patch || {}).order || {}) }, pos: { ...cur.pos, ...((patch||{}).pos||{}), stage:{...cur.pos.stage,...(((patch||{}).pos||{}).stage||{})}, chat:{...cur.pos.chat,...(((patch||{}).pos||{}).chat||{})}, sidebar:{...cur.pos.sidebar,...(((patch||{}).pos||{}).sidebar||{})} } };
   try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch {}
   applyLayoutPrefs(next);
   return next;
@@ -979,28 +980,58 @@ export function applyLayoutPrefs(prefs = getLayoutPrefs()) {
   const chat = document.querySelector('.chat-card');
   const side = document.querySelector('.sidebar');
 
+  const free = !!p.free && !p.stack && window.innerWidth > 760;
   if (layout) {
-    layout.style.gridTemplateColumns = p.stack ? '1fr' : (p.sidebarWidth ? `minmax(0,1fr) ${Math.max(260, Math.min(720, Number(p.sidebarWidth)))}px` : '');
+    layout.style.gridTemplateColumns = free ? '1fr' : (p.stack ? '1fr' : (p.sidebarWidth ? `minmax(0,1fr) ${Math.max(260, Math.min(720, Number(p.sidebarWidth)))}px` : ''));
+    layout.style.position = free ? 'relative' : '';
+    layout.style.minHeight = free ? '120vh' : '';
+    layout.style.display = free ? 'block' : '';
   }
-  if (stageCol) stageCol.style.order = p.swap ? '2' : '';
+  if (stageCol) {
+    stageCol.style.order = p.swap ? '2' : '';
+    stageCol.style.display = free ? 'contents' : '';
+  }
+  const applyBox = (el, key, defaults) => {
+    if (!el) return;
+    if (free) {
+      const pos = (p.pos && p.pos[key]) || defaults;
+      el.style.position = 'absolute';
+      el.style.left = Math.max(0, Number(pos.l||defaults.l)) + 'px';
+      el.style.top = Math.max(0, Number(pos.t||defaults.t)) + 'px';
+      el.style.width = Math.max(260, Number(pos.w||defaults.w)) + 'px';
+      el.style.height = Math.max(140, Number(pos.h||defaults.h)) + 'px';
+      el.style.minHeight = '0';
+      el.style.maxWidth = 'calc(100% - 10px)';
+      el.style.zIndex = key === 'sidebar' ? '4' : '3';
+      el.style.overflow = 'auto';
+    } else {
+      el.style.position = '';
+      el.style.left = ''; el.style.top=''; el.style.width = ''; el.style.height=''; el.style.zIndex=''; el.style.overflow='';
+      el.style.maxWidth = '';
+    }
+  };
   if (side) {
     side.style.order = p.swap ? '1' : String(p.order.sidebar ?? 3);
     side.style.maxWidth = '';
-    side.style.minHeight = p.sidebarHeight ? `${Math.max(180, Math.min(1200, Number(p.sidebarHeight)))}px` : '';
+    side.style.minHeight = (!free && p.sidebarHeight) ? `${Math.max(180, Math.min(1400, Number(p.sidebarHeight)))}px` : '';
+    applyBox(side,'sidebar',{l:740,t:20,w:340,h:700});
   }
   if (stage) {
     stage.style.order = String(p.order.stage ?? 1);
-    stage.style.minHeight = p.stageHeight ? `${Math.max(180, Math.min(1400, Number(p.stageHeight)))}px` : '';
-    stage.style.width = p.stageWidth ? `${Math.max(260, Math.min(1600, Number(p.stageWidth)))}px` : '';
-    stage.style.maxWidth = p.stageWidth ? '100%' : '';
+    stage.style.minHeight = (!free && p.stageHeight) ? `${Math.max(180, Math.min(1400, Number(p.stageHeight)))}px` : '';
+    stage.style.width = (!free && p.stageWidth) ? `${Math.max(260, Math.min(1600, Number(p.stageWidth)))}px` : (free ? stage.style.width : '');
+    stage.style.maxWidth = (!free && p.stageWidth) ? '100%' : '';
+    applyBox(stage,'stage',{l:20,t:20,w:700,h:420});
   }
   if (chat) {
     chat.style.order = String(p.order.chat ?? 2);
-    chat.style.height = p.chatHeight ? `${Math.max(140, Math.min(1400, Number(p.chatHeight)))}px` : '';
-    chat.style.width = p.chatWidth ? `${Math.max(260, Math.min(1600, Number(p.chatWidth)))}px` : '';
-    chat.style.maxWidth = p.chatWidth ? '100%' : '';
+    chat.style.height = (!free && p.chatHeight) ? `${Math.max(140, Math.min(1400, Number(p.chatHeight)))}px` : (free ? chat.style.height : '');
+    chat.style.width = (!free && p.chatWidth) ? `${Math.max(260, Math.min(1600, Number(p.chatWidth)))}px` : (free ? chat.style.width : '');
+    chat.style.maxWidth = (!free && p.chatWidth) ? '100%' : '';
+    applyBox(chat,'chat',{l:20,t:460,w:700,h:260});
   }
   document.documentElement.classList.toggle('layout-edit', !!p.editMode);
+  document.documentElement.classList.toggle('layout-free', !!free);
 }
 
 function ensureEditorBar() {
@@ -1019,6 +1050,7 @@ function ensureEditorBar() {
       <div class="layout-editor-bar__actions">
         <button type="button" class="btn btn--ghost btn--sm" data-layout-action="swap">Стороны</button>
         <button type="button" class="btn btn--ghost btn--sm" data-layout-action="stack">Стек</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="free">Свободно</button>
         <button type="button" class="btn btn--ghost btn--sm" data-layout-action="reset">Сброс</button>
         <button type="button" class="btn btn--primary btn--sm" data-layout-action="done">Готово</button>
       </div>
@@ -1032,6 +1064,7 @@ function ensureEditorBar() {
     if (a === 'reset') { try { localStorage.removeItem(LAYOUT_KEY); } catch {} applyLayoutPrefs({ ...LAYOUT_DEFAULT }); setEditMode(false); syncLayoutControls(); }
     if (a === 'swap') { setLayoutPrefs({ swap: !getLayoutPrefs().swap }); syncLayoutControls(); }
     if (a === 'stack') { const p=getLayoutPrefs(); setLayoutPrefs({ stack: !p.stack, preset: !p.stack ? 'stack':'classic' }); syncLayoutControls(); }
+    if (a === 'free') { const p=getLayoutPrefs(); setLayoutPrefs({ free: !p.free, stack:false }); syncLayoutControls(); }
     if (a === 'hide') { bar.classList.toggle('is-min'); }
   });
   return bar;
@@ -1073,10 +1106,19 @@ function bindResizeHandle(el, handle, key) {
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
+    const p = getLayoutPrefs();
+    if (p.free && window.innerWidth > 760) {
+      const pos = { ...(p.pos||{}) };
+      const cur = { ...(pos[key] || {l:20,t:20,w:start.w,h:start.h}) };
+      cur.w = Math.max(260, Math.min(1800, Math.round(start.w + dx)));
+      cur.h = Math.max(140, Math.min(1600, Math.round(start.h + dy)));
+      pos[key] = cur;
+      setLayoutPrefs({ pos });
+      return;
+    }
     if (key === 'stage') setLayoutPrefs({ stageHeight: Math.max(180, Math.min(1400, Math.round(start.h + dy))), stageWidth: Math.max(260, Math.min(1600, Math.round(start.w + dx))) });
     if (key === 'chat') setLayoutPrefs({ chatHeight: Math.max(140, Math.min(1400, Math.round(start.h + dy))), chatWidth: Math.max(260, Math.min(1600, Math.round(start.w + dx))) });
     if (key === 'sidebar') {
-      const p = getLayoutPrefs();
       const nextW = p.swap ? Math.round((start.sidebarW || start.w) - dx) : Math.round((start.sidebarW || start.w) + dx);
       setLayoutPrefs({ sidebarWidth: Math.max(260, Math.min(900, nextW)), sidebarHeight: Math.max(180, Math.min(1400, Math.round(start.h + dy))) });
     }
@@ -1091,18 +1133,35 @@ function bindDragBlock(el, key) {
   el._layoutDragBound = true;
   let drag = null;
   el.addEventListener('pointerdown', (e) => {
-    if (!getLayoutPrefs().editMode) return;
+    const p0 = getLayoutPrefs();
+    if (!p0.editMode) return;
     if (e.target.closest('.layout-resize-handle,button,input,textarea,select,a,label,.chat-msg,.chat-log')) return;
-    // drag from header/top area
     const rect = el.getBoundingClientRect();
-    if (e.clientY - rect.top > 56) return;
-    drag = { key, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved:false };
+    if (e.clientY - rect.top > 64) return;
+    const layout = document.querySelector('.layout');
+    const lrect = layout ? layout.getBoundingClientRect() : { left:0, top:0 };
+    const curPos = (p0.pos && p0.pos[key]) || { l: rect.left - lrect.left, t: rect.top - lrect.top, w: rect.width, h: rect.height };
+    drag = { key, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, origL: curPos.l, origT: curPos.t, moved:false, free: !!p0.free && window.innerWidth > 760 };
     el.setPointerCapture?.(e.pointerId);
     el.classList.add('is-dragging');
+    e.preventDefault();
   });
   el.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    if (Math.abs(e.clientX-drag.startX)+Math.abs(e.clientY-drag.startY) > 8) drag.moved = true;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (Math.abs(dx)+Math.abs(dy) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    const p = getLayoutPrefs();
+    const free = !!p.free && window.innerWidth > 760;
+    if (free) {
+      const pos = { ...(p.pos||{}) };
+      const cur = { ...(pos[drag.key]||{}) };
+      cur.l = Math.max(0, Math.round(drag.origL + dx));
+      cur.t = Math.max(0, Math.round(drag.origT + dy));
+      pos[drag.key] = cur;
+      setLayoutPrefs({ pos });
+    }
   });
   el.addEventListener('pointerup', (e) => {
     if (!drag) return;
@@ -1110,6 +1169,8 @@ function bindDragBlock(el, key) {
     const d = drag; drag = null;
     if (!d.moved) return;
     const p = getLayoutPrefs();
+    const free = !!p.free && window.innerWidth > 760;
+    if (free) { syncLayoutControls(); return; }
     const targets = [
       { key:'stage', el: document.querySelector('.stage') },
       { key:'chat', el: document.querySelector('.chat-card') },
@@ -1119,14 +1180,13 @@ function bindDragBlock(el, key) {
     for (const t of targets) {
       const r = t.el.getBoundingClientRect();
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
-      const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
-      const dist = Math.hypot(dx,dy);
+      const dx2 = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      const dy2 = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      const dist = Math.hypot(dx2,dy2);
       if (inside || dist < 140) { if (!best || dist < best.dist) best = { ...t, dist, inside }; }
     }
     if (!best) return;
     if ((d.key === 'sidebar' && best.key !== 'sidebar') || (best.key === 'sidebar' && d.key !== 'sidebar')) {
-      // swap sidebar side
       setLayoutPrefs({ swap: !p.swap });
     } else {
       const order = { ...p.order };
@@ -1140,7 +1200,14 @@ function bindDragBlock(el, key) {
 }
 
 function setEditMode(on) {
-  const p = setLayoutPrefs({ editMode: !!on });
+  const patch = { editMode: !!on };
+  if (on && window.innerWidth > 760) {
+    const cur = getLayoutPrefs();
+    // enable free mode by default for full editor experience
+    if (!cur.stack) patch.free = cur.free !== false ? true : cur.free;
+    patch.free = true;
+  }
+  const p = setLayoutPrefs(patch);
   ensureEditorBar().classList.toggle('is-on', !!p.editMode);
   markEditableBlocks(!!p.editMode);
   document.body.classList.toggle('layout-edit-mode', !!p.editMode);

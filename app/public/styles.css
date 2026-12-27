@@ -1237,11 +1237,12 @@ svg {
   font-size: 1.55rem;
 }
 
-.avatar--c0 { background: linear-gradient(135deg, #7c8cff, #4f5bd5); color:#fff; }
-.avatar--c1 { background: linear-gradient(135deg, #ff8a7a, #d95c5c); color:#fff; }
-.avatar--c2 { background: linear-gradient(135deg, #6fd3a3, #2f9e72); color:#fff; }
-.avatar--c3 { background: linear-gradient(135deg, #f2c76e, #d89b2b); color:#1a1408; }
-.avatar--c4 { background: linear-gradient(135deg, #c58cff, #8a5ad6); color:#fff; }
+.avatar--c0 { background: linear-gradient(135deg, #7c8cff, #4f5bd5) !important; color:#fff !important; }
+.avatar--c1 { background: linear-gradient(135deg, #ff8a7a, #d95c5c) !important; color:#fff !important; }
+.avatar--c2 { background: linear-gradient(135deg, #6fd3a3, #2f9e72) !important; color:#fff !important; }
+.avatar--c3 { background: linear-gradient(135deg, #f2c76e, #d89b2b) !important; color:#1a1408 !important; }
+.avatar--c4 { background: linear-gradient(135deg, #c58cff, #8a5ad6) !important; color:#fff !important; }
+.avatar-pick__fallback { background: linear-gradient(135deg, #7c8cff, #4f5bd5); color:#fff; }
 
 .tile--speaking .avatar {
   transform: scale(1.05);
