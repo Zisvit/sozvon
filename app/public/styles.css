@@ -3441,7 +3441,6 @@ body.page--room .chat-log:empty + .empty-note{flex:1 1 auto;display:flex;align-i
 .chat-msg__edited{color:var(--muted);font-size:11px;margin-left:6px}
 
 /* RGB palette */
-.palette-swatch--custom{background:conic-gradient(from 0deg,#ff5f6d,#ffc371,#ffd86f,#8fd19a,#7bc8ff,#c59bff,#ff7eb3,#ff5f6d)}
 .palette-rgb{display:inline-flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);color:var(--text-soft);font-size:12px}
 .palette-rgb__input{width:38px;height:28px;border:none;background:transparent;padding:0;cursor:pointer}
 .palette-rgb__input::-webkit-color-swatch-wrapper{padding:0}
