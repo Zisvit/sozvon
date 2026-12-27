@@ -81,6 +81,8 @@ export function loadConfig(env = process.env) {
 
   const stateFile = String(env.STATE_FILE ?? './data/state.json').trim();
   const maxRoomAgeMs = parseIntStrict(env.MAX_ROOM_AGE_MS, 12 * 60 * 60 * 1000, 'MAX_ROOM_AGE_MS', 60_000, 7 * 24 * 60 * 60 * 1000);
+  const maintenanceFile = String(env.MAINTENANCE_FILE ?? './data/maintenance.on').trim();
+  const maintenanceMode = String(env.MAINTENANCE_MODE ?? '').trim() === '1' || String(env.MAINTENANCE_MODE ?? '').trim().toLowerCase() === 'true';
   return {
     hostPassword,
     sessionSecret,
@@ -107,5 +109,7 @@ export function loadConfig(env = process.env) {
     livekitEnabled,
     stateFile,
     maxRoomAgeMs,
+    maintenanceFile,
+    maintenanceMode,
   };
 }

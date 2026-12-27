@@ -1,4 +1,5 @@
 import http from 'node:http';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -150,6 +151,16 @@ server.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
+  // maintenance mode: reject new WS connections
+  try {
+    const mOn = (String(process.env.MAINTENANCE_MODE||'').trim() === '1' || String(process.env.MAINTENANCE_MODE||'').toLowerCase() === 'true')
+      || (config.maintenanceFile && fs.existsSync(path.resolve(config.maintenanceFile)));
+    if (mOn) {
+      socket.write('HTTP/1.1 503 Service Unavailable\r\nRetry-After: 120\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+  } catch {}
   if (!wsOriginAllowed(req)) {
     socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     socket.destroy();

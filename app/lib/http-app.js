@@ -270,6 +270,26 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
     req.on('close', () => { if (!res.writableEnded) child.kill(); });
   }
 
+  function isMaintenanceOn() {
+    if (config.maintenanceMode) return true;
+    const f = config.maintenanceFile ? path.resolve(config.maintenanceFile) : null;
+    if (!f) return false;
+    try { return fsSync.existsSync(f); } catch { return false; }
+  }
+
+  async function serveMaintenance(res, method) {
+    const p = path.join(staticDir, 'maintenance.html');
+    try {
+      const body = await fs.readFile(p);
+      res.writeHead(503, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '120' });
+      if (method === 'HEAD') { res.end(); return; }
+      res.end(body);
+    } catch {
+      res.writeHead(503, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '120' });
+      res.end(method === 'HEAD' ? undefined : 'Технические работы. Сайт временно недоступен. Попробуйте позже.');
+    }
+  }
+
   async function handle(req, res) {
     const method = req.method || 'GET';
     let parsed;
@@ -301,6 +321,11 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         if (method !== 'GET') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
         const v = getVersionInfo();
         sendJson(res, 200, { name: 'sozvon', ...v });
+        return;
+      }
+
+      if (isMaintenanceOn() && pathname !== '/healthz') {
+        await serveMaintenance(res, method);
         return;
       }
 
