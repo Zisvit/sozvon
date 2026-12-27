@@ -3686,3 +3686,15 @@ html[data-compact="1"] .stage { gap: 8px; }
   .topbar__actions .btn--sm { padding: 8px 10px; }
   .room-title { font-size: 1.4rem; }
 }
+
+/* layout editor */
+.layout-editor__head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.layout-range{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.layout-range input[type="range"]{width:100%}
+.layout-editor__actions{display:flex;gap:8px;flex-wrap:wrap}
+.layout-editable{outline:2px dashed color-mix(in srgb, var(--accent) 55%, #fff 10%); outline-offset:4px; cursor:grab}
+.layout-editable.is-dragging{opacity:.55; cursor:grabbing}
+.layout-edit .stage,.layout-edit .chat-card{transition:outline-color .15s ease}
+@media (max-width: 760px){
+  .layout-range span{font-size:12px}
+}

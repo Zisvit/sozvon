@@ -262,19 +262,31 @@
         <label class="setting-toggle"><span class="setting-toggle__label">Снег на панелях</span><input id="snowCapsToggle" class="setting-toggle__input" type="checkbox"></label>
         <label class="setting-toggle"><span class="setting-toggle__label">Компактный режим</span><input id="compactModeToggle" class="setting-toggle__input" type="checkbox"></label>
         <label class="setting-toggle"><span class="setting-toggle__label">Крупный текст</span><input id="bigTextToggle" class="setting-toggle__input" type="checkbox"></label>
-        <div class="setting-toggle setting-toggle--stack">
-          <span class="setting-toggle__label">Шаблон layout</span>
+        <div class="setting-toggle setting-toggle--stack layout-editor">
+          <div class="layout-editor__head">
+            <span class="setting-toggle__label">Редактор интерфейса</span>
+            <span id="layoutEditModeLabel" class="muted muted--sm">Режим редактора: выкл</span>
+          </div>
           <div class="layout-presets" id="layoutPresets">
             <button type="button" class="btn btn--ghost btn--sm" data-layout-preset="classic">Классика</button>
             <button type="button" class="btn btn--ghost btn--sm" data-layout-preset="focus-screen">Экран</button>
             <button type="button" class="btn btn--ghost btn--sm" data-layout-preset="focus-chat">Чат</button>
             <button type="button" class="btn btn--ghost btn--sm" data-layout-preset="stack">Стек</button>
           </div>
+          <label class="setting-toggle"><span class="setting-toggle__label">Показать чат</span><input id="layoutShowChat" class="setting-toggle__input" type="checkbox" checked></label>
+          <label class="setting-toggle"><span class="setting-toggle__label">Показать экран</span><input id="layoutShowScreen" class="setting-toggle__input" type="checkbox" checked></label>
+          <label class="setting-toggle"><span class="setting-toggle__label">Показать метрики</span><input id="layoutShowMetrics" class="setting-toggle__input" type="checkbox" checked></label>
+          <label class="setting-toggle"><span class="setting-toggle__label">Поменять панели местами</span><input id="layoutSwap" class="setting-toggle__input" type="checkbox"></label>
+          <label class="setting-toggle"><span class="setting-toggle__label">Одна колонка (стек)</span><input id="layoutStack" class="setting-toggle__input" type="checkbox"></label>
+          <label class="setting-toggle"><span class="setting-toggle__label">Режим перетаскивания блоков</span><input id="layoutEditMode" class="setting-toggle__input" type="checkbox"></label>
+          <label class="layout-range"><span>Ширина правой панели</span><input id="layoutSidebarWidth" type="range" min="260" max="520" step="10" value="320"></label>
+          <label class="layout-range"><span>Высота чата</span><input id="layoutChatHeight" type="range" min="160" max="700" step="10" value="260"></label>
+          <label class="layout-range"><span>Высота сцены</span><input id="layoutStageHeight" type="range" min="180" max="900" step="10" value="420"></label>
+          <div class="layout-editor__actions">
+            <button id="layoutResetBtn" class="btn btn--ghost btn--sm" type="button">Сбросить layout</button>
+          </div>
+          <p class="muted muted--sm">В режиме редактирования перетаскивайте блоки «Сцена» и «Чат». Размеры сохраняются на этом устройстве.</p>
         </div>
-        <label class="setting-toggle"><span class="setting-toggle__label">Показать чат</span><input id="layoutShowChat" class="setting-toggle__input" type="checkbox" checked></label>
-        <label class="setting-toggle"><span class="setting-toggle__label">Показать экран</span><input id="layoutShowScreen" class="setting-toggle__input" type="checkbox" checked></label>
-        <label class="setting-toggle"><span class="setting-toggle__label">Показать метрики</span><input id="layoutShowMetrics" class="setting-toggle__input" type="checkbox" checked></label>
-        <label class="setting-toggle"><span class="setting-toggle__label">Поменять панели местами</span><input id="layoutSwap" class="setting-toggle__input" type="checkbox"></label>
         <div class="suggestion-block" style="margin-top:12px">
           <p class="muted muted--sm" style="margin:0 0 6px">Предложение по сайту</p>
           <textarea id="suggestionText" class="chat-input" rows="3" maxlength="500" placeholder="Что улучшить?" style="width:100%;resize:vertical"></textarea>
