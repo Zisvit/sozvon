@@ -96,6 +96,7 @@ export class RoomManager {
           chatHistory: [],
           host: {
             client: null,
+            viewers: new Set(),
             online: false,
             state: { muted: false, speaking: false, screen: false },
             graceTimer: null,
@@ -286,6 +287,7 @@ export class RoomManager {
       chatHistory: [],
       host: {
         client: null,
+        viewers: new Set(),
         online: false,
         state: { muted: false, speaking: false, screen: false },
         graceTimer: null,
@@ -319,6 +321,28 @@ export class RoomManager {
 
   listOpenRooms() {
     return [...this.rooms.values()].filter((r) => r.open).map((r) => this.roomSummary(r));
+  }
+
+  _hostSockets(room) {
+    const out = [];
+    if (room?.host?.client) out.push(room.host.client);
+    const viewers = room?.host?.viewers;
+    if (viewers && typeof viewers.forEach === 'function') {
+      for (const c of viewers) { if (c && c !== room.host.client) out.push(c); }
+    }
+    return out;
+  }
+
+  _isHostSocket(room, client) {
+    if (!room || !client) return false;
+    if (room.host.client === client) return true;
+    return !!(room.host.viewers && room.host.viewers.has(client));
+  }
+
+  _sendToHostSockets(room, msg) {
+    for (const c of this._hostSockets(room)) {
+      try { c.send(msg); } catch { /* ignore */ }
+    }
   }
 
   roomSummary(room) {
@@ -427,9 +451,9 @@ export class RoomManager {
   }
 
   sendHostState(room) {
-    if (room.host.online && room.host.client) {
-      room.host.client.send(this.hostRoomState(room));
-    }
+    if (!room.host.online && this._hostSockets(room).length === 0) return;
+    const msg = this.hostRoomState(room);
+    this._sendToHostSockets(room, msg);
   }
 
   hostOnline(room) {
@@ -443,8 +467,8 @@ export class RoomManager {
   }
 
   broadcastOthers(room, excludeId, msg) {
-    if (room.host.online && room.host.client && excludeId !== 'host') {
-      room.host.client.send(msg);
+    if (excludeId !== 'host') {
+      this._sendToHostSockets(room, msg);
     }
     for (const p of room.participants.values()) {
       if (p.id === excludeId) continue;
@@ -455,7 +479,7 @@ export class RoomManager {
   assertHost(client) {
     const m = this.meta.get(client);
     const room = m?.roomId ? this.rooms.get(m.roomId) : null;
-    if (!room || !m || m.role !== 'host' || room.host.client !== client) {
+    if (!room || !m || m.role !== 'host' || !this._isHostSocket(room, client)) {
       throw new RoomError('FORBIDDEN', 'Недостаточно прав');
     }
     return room;
@@ -480,15 +504,33 @@ export class RoomManager {
     if (!isAdmin && !isOwner) {
       throw new RoomError('UNAUTHORIZED', 'Требуется вход хоста');
     }
+    if (!room.host.viewers) room.host.viewers = new Set();
+    // Remove this client from viewers if it was there (reconnect)
+    room.host.viewers.delete(client);
+
     const prev = room.host.client;
     let replaced = false;
+    const adminViewingOther = isAdmin && !isOwner && !!prev && prev !== client;
+    if (adminViewingOther) {
+      // Админ просматривает чужую комнату: не отбираем медиа у владельца, подключаем как наблюдателя.
+      room.host.viewers.add(client);
+      this.meta.set(client, { role: 'host', roomId: room.id, observer: true, ownerId: ownerId || null, admin: !!isAdmin });
+      client.send(this.hostRoomState(room));
+      client.send({ type: 'chat.history', items: room.chatHistory.slice(-50) });
+      client.send({ type: 'host.mode', mode: 'observer', message: 'Режим просмотра: вы наблюдаете комнату. Медиа-хост остаётся у владельца.' });
+      return;
+    }
+
     if (prev && prev !== client) {
-      this.meta.set(prev, { role: 'host_replaced', roomId: room.id });
+      // Demote previous primary to observer instead of kicking it.
+      // This keeps the other device/tab alive (no "пульт открыт в другой вкладке" dead-end)
+      // while the new tab becomes the active media host.
+      room.host.viewers.add(prev);
+      const prevMeta = this.meta.get(prev);
+      this.meta.set(prev, { role: 'host', roomId: room.id, observer: true, ownerId: prevMeta?.ownerId || null, admin: !!prevMeta?.admin });
       try {
-        prev.close(4004, 'replaced');
-      } catch {
-        // ignore
-      }
+        prev.send({ type: 'host.mode', mode: 'observer', message: 'Пульт открыт на другом устройстве. Этот экран переведён в режим просмотра.' });
+      } catch { /* ignore */ }
       replaced = true;
     }
     const wasOffline = !room.host.online;
@@ -496,9 +538,10 @@ export class RoomManager {
     room.host.graceTimer = null;
     room.host.client = client;
     room.host.online = true;
-    this.meta.set(client, { role: 'host', roomId: room.id });
+    this.meta.set(client, { role: 'host', roomId: room.id, observer: false, ownerId: ownerId || null, admin: !!isAdmin });
     client.send(this.hostRoomState(room));
     client.send({ type: 'chat.history', items: room.chatHistory.slice(-50) });
+    client.send({ type: 'host.mode', mode: 'primary' });
     if (wasOffline || replaced) {
       this.broadcastGuests(room, { type: 'host.online' });
       const hostPeer = this.hostPeer(room);
@@ -584,8 +627,8 @@ export class RoomManager {
     room.pending.set(requestId, req);
     this.meta.set(client, { role: 'pending', roomId: room.id, requestId });
     client.send({ type: 'join.pending', requestId });
-    if (this.hostOnline(room)) {
-      room.host.client.send({ type: 'join.request', requestId, guestId, name: req.name });
+    if (this.hostOnline(room) || this._hostSockets(room).length > 0) {
+      this._sendToHostSockets(room, { type: 'join.request', requestId, guestId, name: req.name });
       this.sendHostState(room);
     }
   }
@@ -829,16 +872,14 @@ export class RoomManager {
     room.participants.clear();
     clearTimeout(room.host.graceTimer);
     room.host.graceTimer = null;
-    if (room.host.client) {
-      const hc = room.host.client;
-      this.meta.set(hc, { role: 'idle' });
-      try {
-        hc.send({ type: 'room.closed', reason });
-        hc.close(4003, 'closed');
-      } catch {}
-      room.host.client = null;
-    }
+    const hostSockets = this._hostSockets(room);
+    room.host.client = null;
+    room.host.viewers = new Set();
     room.host.online = false;
+    for (const hc of hostSockets) {
+      this.meta.set(hc, { role: 'idle' });
+      try { hc.send({ type: 'room.closed', reason }); hc.close(4003, 'closed'); } catch {}
+    }
     room.host.state = { muted: false, speaking: false, screen: false };
     room.chatHistory = [];
     this.log(`room session ended ${room.id} reason=${reason} persistent=yes`);
@@ -873,17 +914,13 @@ export class RoomManager {
       }
     }
     room.participants.clear();
-    if (room.host.client) {
-      const hc = room.host.client;
+    const hostSockets = this._hostSockets(room);
+    room.host.client = null;
+    room.host.viewers = new Set();
+    room.host.online = false;
+    for (const hc of hostSockets) {
       this.meta.set(hc, { role: 'idle' });
-      try {
-        hc.send({ type: 'room.closed', reason });
-        hc.close(4003, 'closed');
-      } catch {
-        // ignore
-      }
-      room.host.client = null;
-      room.host.online = false;
+      try { hc.send({ type: 'room.closed', reason }); hc.close(4003, 'closed'); } catch {}
     }
     this.log(`room closed ${room.id} reason=${reason}`);
     this._saveState();
@@ -948,7 +985,7 @@ export class RoomManager {
     let fromId;
     let fromName;
     if (m.role === 'host') {
-      if (room.host.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      if (!this._isHostSocket(room, client)) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
       fromId = 'host';
       fromName = 'Zisvit';
     } else if (m.role === 'guest') {
@@ -1004,7 +1041,7 @@ export class RoomManager {
     let fromId;
     let fromName;
     if (m.role === 'host') {
-      if (room.host.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      if (!this._isHostSocket(room, client)) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
       fromId = 'host';
       fromName = 'Zisvit';
     } else if (m.role === 'guest') {
@@ -1064,7 +1101,7 @@ export class RoomManager {
     if (!room || !m) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
     let fromId;
     let fromName;
-    if (m.role === 'host' && room.host.client === client) {
+    if (m.role === 'host' && this._isHostSocket(room, client)) {
       fromId = 'host'; fromName = 'Zisvit';
     } else if (m.role === 'guest') {
       const p = room.participants.get(m.peerId);
@@ -1077,7 +1114,7 @@ export class RoomManager {
   }
 
   broadcastRoom(room, out) {
-    if (room.host.online && room.host.client) room.host.client.send(out);
+    this._sendToHostSockets(room, out);
     for (const p of room.participants.values()) {
       if (p.client) p.client.send(out);
     }
@@ -1090,20 +1127,27 @@ export class RoomManager {
     const room = m.roomId ? this.rooms.get(m.roomId) : null;
     if (!room) return;
     if (m.role === 'host') {
-      if (room.host.client !== client) return;
-      room.host.client = null;
-      room.host.online = false;
-      this.broadcastGuests(room, { type: 'host.offline' });
-      clearTimeout(room.host.graceTimer);
-      room.host.graceTimer = setTimeout(() => {
-        if (this.rooms.has(room.id) && !room.host.online) {
-          // Не удаляем комнату без явного действия пользователя: она должна
-          // оставаться в интерфейсе, пока не нажмут "Завершить/Удалить".
-          room.host.online = false;
-          this._scheduleSave();
-        }
-      }, this.config.hostGraceMs);
-      room.host.graceTimer.unref?.();
+      if (!room.host.viewers) room.host.viewers = new Set();
+      if (room.host.client === client) {
+        room.host.client = null;
+        room.host.online = false;
+        this.broadcastGuests(room, { type: 'host.offline' });
+        clearTimeout(room.host.graceTimer);
+        room.host.graceTimer = setTimeout(() => {
+          if (this.rooms.has(room.id) && !room.host.online) {
+            // Не удаляем комнату без явного действия пользователя: она должна
+            // оставаться в интерфейсе, пока не нажмут "Завершить/Удалить".
+            room.host.online = false;
+            this._scheduleSave();
+          }
+        }, this.config.hostGraceMs);
+        room.host.graceTimer.unref?.();
+      } else if (room.host.viewers.has(client)) {
+        room.host.viewers.delete(client);
+      } else {
+        // stale socket
+        return;
+      }
       return;
     }
     if (m.role === 'pending') {

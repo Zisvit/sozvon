@@ -51,6 +51,7 @@ export class CallEngine {
     this.phase = role === 'host' ? 'host' : 'idle';
     this.inCall = false;
     this.awaitingAttach = false;
+    this.hostObserver = false;
     this.maxParticipants = 4;
     this.iceServers = [];
     this.pending = [];
@@ -165,6 +166,7 @@ export class CallEngine {
   }
 
   setMuted(muted) {
+    if (this.hostObserver) return;
     const next = !!muted;
     if (this.self.muted === next) return;
     this.self.muted = next;
@@ -181,6 +183,7 @@ export class CallEngine {
   }
 
   toggleMute() {
+    if (this.hostObserver) return;
     this.setMuted(!this.self.muted);
   }
 
@@ -632,6 +635,7 @@ export class CallEngine {
 
   sendState() {
     if (!this.inCall) return;
+    if (this.hostObserver) return;
     this.send({ type: 'state.update', muted: !!this.self.muted, speaking: !!this.self.speaking, screen: !!this.screenSharing });
   }
 
@@ -752,6 +756,10 @@ export class CallEngine {
       this.emit('peer-typing', { from: msg.from, name: msg.name, typing: !!msg.typing });
       return;
     }
+    if (msg.type === 'host.mode') {
+      if (this.role === 'host') this.handleHostMode(msg);
+      return;
+    }
     if (this.role === 'host') {
       switch (msg.type) {
         case 'room.state':
@@ -867,6 +875,26 @@ export class CallEngine {
   }
 
   /* ------------------------------ host flow ------------------------------ */
+
+  handleHostMode(msg) {
+    const mode = msg?.mode === 'observer' ? 'observer' : 'primary';
+    const wasObserver = !!this.hostObserver;
+    this.hostObserver = mode === 'observer';
+    if (this.hostObserver) {
+      // Observer: no media/signaling, but keep WS for controls and state.
+      this.closeAllConnections({ removePeers: false });
+      this.teardownLocalMedia();
+      this.emit('host-mode', { mode: 'observer', message: msg?.message || 'Режим просмотра: пульт активен на другом устройстве.' });
+      this.emit('status', { level: 'bad', text: 'Режим просмотра (без микрофона)' });
+    } else {
+      this.emit('host-mode', { mode: 'primary' });
+      if (wasObserver) {
+        // Promoted back to primary: restart media.
+        this.requestMicrophone();
+        this.emit('status', { level: 'ok', text: 'Подключено' });
+      }
+    }
+  }
 
   async handleHostRoomState(msg) {
     const firstAttach = this.awaitingAttach;
@@ -1650,6 +1678,7 @@ export class CallEngine {
   }
 
   async startScreenShare(opts = {}) {
+    if (this.hostObserver) { this.screenError = 'В режиме просмотра нельзя начать трансляцию.'; this.emitScreen(); return false; }
     if (this.stopped || this.screenRequest) return false;
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
       this.screenError = 'Трансляция экрана не поддерживается в этом браузере.';

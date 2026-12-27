@@ -307,6 +307,7 @@ let tiles = null;
 let fileShare = null;
 let controls = null;
 let ended = false;
+let hostObserver = false;
 let elapsedTimer = null;
 let roomUrl = '';
 let chatTotal = 0;
@@ -819,6 +820,24 @@ function bindEngineEvents(instance) {
         break;
       case 'peer-video':
         if (tiles) tiles.render();
+        break;
+      case 'host-mode':
+        hostObserver = detail.mode === 'observer';
+        if (connBanner && connBannerText) {
+          if (hostObserver) {
+            connBanner.hidden = false;
+            connBannerText.textContent = detail.message || 'Режим просмотра: пульт открыт на другом устройстве.';
+          } else {
+            connBanner.hidden = true;
+            connBannerText.textContent = 'Соединение с сервером нестабильно. Пробуем восстановить звонок…';
+          }
+        }
+        if (hostObserver) {
+          setStatus(pill, 'warn', 'Режим просмотра');
+          announce('Этот пульт в режиме просмотра. Активный пульт на другом устройстве.');
+        } else {
+          setStatus(pill, 'ok', 'Подключено');
+        }
         break;
       case 'ended':
         handleEnded(detail.reason, detail.message);
