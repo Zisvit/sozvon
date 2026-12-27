@@ -280,8 +280,11 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
   async function serveMaintenance(res, method) {
     const p = path.join(staticDir, 'maintenance.html');
     try {
-      const body = await fs.readFile(p);
-      res.writeHead(503, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '120' });
+      let data = await fs.readFile(p, 'utf8');
+      const ver = await getAssetVer();
+      data = data.replaceAll('{{BASE}}', base).replaceAll('{{VER}}', ver);
+      const body = Buffer.from(data, 'utf8');
+      res.writeHead(503, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '120', 'Content-Length': body.length });
       if (method === 'HEAD') { res.end(); return; }
       res.end(body);
     } catch {
@@ -306,7 +309,9 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>${escapeHtml(title)} — Zisvon</title>
+  <meta name="color-scheme" content="dark">
+  <title>${escapeHtml(title)} — Zisvit</title>
+  <link rel="icon" href="${base}/icons/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="${base}/maintenance.css">
   ${extraHead}
 </head>
@@ -316,7 +321,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
     <h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(text)}</p>
     <div class="actions"><a class="btn" href="${base}/host">На главную</a></div>
-    <div class="small">Zisvon / курилка</div>
+    <div class="small">Zisvit / курилка</div>
   </main>
 </body>
 </html>`;
@@ -360,7 +365,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
       }
 
       if (isMaintenanceOn() && pathname !== '/healthz') {
-        const allowDuringMaintenance = new Set(['/maintenance.css', '/brand-zisvon.svg', '/favicon.ico', '/icon.svg', '/icon-192.png', '/site.webmanifest']);
+        const allowDuringMaintenance = new Set(['/maintenance.css', '/icons/logo.svg', '/cigarette.png', '/manifest.webmanifest']);
         if (allowDuringMaintenance.has(pathname) && (method === 'GET' || method === 'HEAD')) {
           const served = await serveStatic(res, pathname);
           if (served) return;

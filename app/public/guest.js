@@ -21,6 +21,7 @@ import {
   setProfile,
   setStatus,
   toast,
+  api,
 } from './shared.js';
 import { CallEngine } from './call-engine.js';
 import { FileShare } from './file-share.js';
@@ -282,7 +283,7 @@ const DECLINED_COPY = {
     icon: 'clock',
   },
   declined_by_host: {
-    title: 'Zisvit отклонил заявку',
+    title: 'Заявка отклонена',
     text: 'Zisvit отклонил заявку. Можно попробовать ещё раз.',
     retry: true,
     icon: 'x',
@@ -861,3 +862,13 @@ if (!token && !isPublicJoin) {
     if (saved && nameInput && !nameInput.value) nameInput.value = saved;
   } catch {}
 }
+
+async function loadGuestVersion() {
+  const el = document.getElementById('appVersion');
+  if (!el) return;
+  try {
+    const { res, data } = await api('/api/version');
+    if (res.ok && data?.version) el.textContent = `v${data.version}${data.commit ? ` (${data.commit})` : ''}`;
+  } catch { /* ignore */ }
+}
+loadGuestVersion();

@@ -1646,6 +1646,9 @@ input[type="range"]:focus-visible {
 .modal {
   width: min(92vw, 430px);
   max-width: min(92vw, 430px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0;
   border: 1px solid rgba(255,255,255,0.14);
   border-radius: 22px;
@@ -2507,20 +2510,6 @@ html[data-lite="1"] .btn,
 html[data-lite="1"] .topbar { box-shadow: none !important; }
 html[data-lite="1"] body { background-image: none !important; }
 
-/* ===== Settings tabs ===== */
-.settings-tabs { display: flex; gap: 6px; margin: 10px 0 12px; }
-.settings-tab {
-  flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, #2a2a2a);
-  background: transparent; color: var(--muted, #9a9a9a); font: inherit; font-size: 13px;
-  cursor: pointer;
-}
-.settings-tab[aria-selected="true"] {
-  color: var(--fg, #f2f2f2); background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.18);
-}
-.settings-tab:focus-visible { outline: 2px solid var(--accent, #fff); outline-offset: 2px; }
-.settings-panel[hidden] { display: none !important; }
-.settings-panels { min-height: 0; }
-
 /* ===== Compact room UI overrides ===== */
 .room-layout,.call-layout{grid-template-columns:minmax(0,1fr) 290px;gap:10px;max-width:1400px;padding:6px clamp(10px,2vw,20px) 16px}
 .topbar{padding:10px clamp(12px,2.5vw,24px);max-width:1280px}
@@ -2571,7 +2560,7 @@ html[data-lite="1"] body { background-image: none !important; }
 .link-card--compact .card__head{align-items:center}
 
 /* generic tighten */
-.btn--sm{min-height:34px;padding:6px 10px}
+.btn--sm{min-height:40px;padding:6px 10px}
 .btn--block{min-height:42px}
 #endRoomBtn{margin-top:-2px}
 .banner{padding:8px 12px}
@@ -2619,7 +2608,7 @@ body.page--room .chat-log{max-height:none;min-height:180px;flex:1 1 auto}
 .link-row{display:flex;gap:8px;align-items:center}
 .link-row .copyrow__input{flex:1;min-width:0}
 .controls-card--slim .mic-row{margin-bottom:0}
-#endRoomBtn.btn--sm{min-height:38px}
+#endRoomBtn.btn--sm{min-height:40px}
 
 @media (max-width: 980px){
   body.page--room{overflow:auto;height:auto}
@@ -3031,10 +3020,11 @@ html[data-bg="image"] body::after, html[data-bg="color"] body::after, html[data-
 .bg-custom-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .bg-custom-row .field{flex:1 1 180px}
 .bg-custom-row input[type="color"]{width:44px;min-width:44px;height:38px;padding:2px;flex:0 0 44px;border-radius:10px}
-.avatar-pick{width:76px !important;height:76px !important;min-width:76px !important;border-radius:20px !important;overflow:hidden !important;flex:0 0 76px !important;border:1px solid rgba(255,255,255,.16) !important;background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)) !important;box-shadow:0 10px 24px -16px rgba(0,0,0,.8)}
+.avatar-pick{width:76px !important;height:76px !important;min-width:76px !important;border-radius:20px !important;overflow:hidden !important;flex:0 0 76px !important;border:1px solid rgba(255,255,255,.16) !important;background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)) !important;box-shadow:0 10px 24px -16px rgba(0,0,0,.8);display:inline-flex !important;align-items:center;justify-content:center;position:relative;cursor:pointer;vertical-align:middle;line-height:0}
 .avatar-pick:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.32) !important}
-.avatar-pick__img{width:100% !important;height:100% !important;object-fit:cover !important;display:block}
-.avatar-pick__fallback{font-size:1.35rem}
+.avatar-pick__img{position:absolute;inset:0;width:100% !important;height:100% !important;object-fit:cover !important;display:block}
+.avatar-pick__img[hidden],.avatar-pick__fallback[hidden]{display:none !important}
+.avatar-pick__fallback{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:1.6rem;font-weight:700;line-height:1;color:var(--text-soft)}
 .bg-presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .bg-presets .btn{padding:8px 10px;font-size:12px}
 .bg-preview{width:100%;height:62px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background-size:cover;background-position:center;margin-top:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
@@ -3113,7 +3103,7 @@ html[data-lite="1"] .bg-scene, html[data-lite="1"] .garland, html[data-lite="1"]
 .screen-share-btn,.screen-settings-btn{display:inline-flex;align-items:center;gap:8px;min-height:38px}
 .screen-share-btn.is-active{background:rgba(196,64,64,.22);border-color:rgba(255,120,120,.45);color:#ffe1e1;box-shadow:0 0 0 1px rgba(255,120,120,.12) inset}
 .screen-share-btn.is-active .icon{color:#ffb3b3}
-.screen-settings-btn{min-width:38px;justify-content:center;padding-inline:10px}
+.screen-settings-btn{min-width:40px;justify-content:center;padding-inline:10px}
 .screen-settings-btn[aria-expanded="true"]{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
 .screen-settings{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.03)}
 .screen-settings[hidden]{display:none !important}
@@ -3244,3 +3234,145 @@ body::before{opacity:.035}
 .source-box__commit{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.74rem;color:var(--muted,#aeb6bf)}
 .source-box__link{font-size:.74rem;color:var(--accent,#9ec5ff);text-decoration:none}
 .source-box__link:hover{text-decoration:underline}
+
+/* Site footer (shared, CSP-safe replacement for inline styles) */
+.site-footer {
+  text-align: center;
+  padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  opacity: 0.7;
+}
+.page--guest .site-footer { margin-top: 8px; }
+
+/* ===== Audit polish (2026-12 UI pass) ===== */
+
+/* Skip link: ensure it is never a tiny target when hidden/focused */
+.skip-link{min-height:44px;display:inline-flex;align-items:center}
+
+/* Garland: keep festive but don't block or overlap topbar content */
+.garland{z-index:15 !important;pointer-events:none !important}
+.topbar{z-index:20 !important;padding-top:64px !important}
+@media (max-width: 720px){
+  .topbar{padding-top:58px !important}
+}
+
+/* Modal: safe on small screens */
+.modal{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.modal__head{position:sticky;top:0;background:linear-gradient(180deg, rgba(24,24,24,0.92), rgba(24,24,24,0.78));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:10px 0;margin:-2px 0 10px;z-index:2}
+#settingsDialog.modal{max-height:calc(100dvh - 16px) !important}
+#settingsDialog .modal__body{padding:16px 18px 20px}
+.profile-row{align-items:center !important;gap:12px}
+.profile-fields{min-width:0;flex:1 1 180px}
+.profile-name-input{width:100%;min-width:0}
+.profile-actions{display:flex;gap:8px;flex-wrap:wrap}
+.profile-actions .btn{flex:0 0 auto}
+@media (max-width: 520px){
+  .profile-row{flex-direction:column;align-items:flex-start !important}
+  .profile-fields{width:100%;flex-basis:auto}
+  .profile-actions{width:100%}
+  .profile-actions .btn{flex:1 1 140px}
+}
+
+/* Avatar pick: centered fallback, hidden state respected */
+.avatar-pick__img[hidden],.avatar-pick__fallback[hidden]{display:none !important}
+.avatar-pick{line-height:0}
+.avatar-pick__fallback{line-height:1}
+
+/* Host room-actions: stack cleanly on phones */
+@media (max-width: 720px){
+  .room-actions--compact{flex-direction:column;align-items:stretch !important;width:100%}
+  .room-actions--compact > .btn,
+  .room-actions--compact > a.btn{width:100%;justify-content:center;white-space:normal}
+  .room-actions--compact .limit-picker{width:100%;display:flex;align-items:center;gap:10px}
+  .room-actions--compact .limit-picker__select{flex:1 1 auto;width:auto;min-width:0}
+  .room-active__head{flex-direction:column;align-items:stretch}
+}
+@media (max-width: 420px){
+  .room-actions--compact .limit-picker{flex-direction:column;align-items:stretch}
+  .room-actions--compact .limit-picker__label{white-space:normal}
+}
+
+/* Better tap targets for compact buttons/links */
+.btn--sm{min-height:40px}
+.icon-btn{min-width:40px;min-height:40px}
+.brand{min-height:44px}
+.field__toggle{min-height:44px !important}
+.source-box__link,.source-box__commit{display:inline-flex;align-items:center;min-height:32px}
+a.btn{min-height:44px}
+@media (pointer: coarse){
+  .btn--sm{min-height:44px}
+  .icon-btn{min-width:44px;min-height:44px}
+}
+
+/* Guest call: avoid artificial empty gap */
+.page--guest .call-layout .stage{min-height:0}
+.page--guest .tiles:empty{min-height:72px}
+.page--guest .stage__head{align-items:flex-start}
+@media (min-width: 900px){
+  .page--guest .call-layout .stage{min-height:220px}
+}
+
+/* Room chat: use space naturally, no weird void */
+body.page--room .stage-column .chat-card{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column}
+body.page--room .chat-log{flex:1 1 auto;min-height:72px;max-height:none;overflow:auto}
+body.page--room .chat-form{margin-top:auto}
+body.page--room .chat-log:empty + .empty-note{flex:1 1 auto;display:flex;align-items:center;justify-content:center;margin:0;min-height:72px;text-align:center}
+@media (max-width: 980px){
+  body.page--room .chat-log{max-height:40vh;min-height:120px;flex:0 1 auto}
+  body.page--room .chat-form{margin-top:0}
+  body.page--room .chat-log:empty + .empty-note{min-height:48px}
+}
+
+/* Settings dialog content polish */
+.settings-list{overflow:visible}
+.setting-toggle{gap:12px}
+.bg-custom-row{align-items:center}
+.bg-custom-row .field__input[type="color"]{min-height:44px;height:44px}
+.source-box__meta{align-items:flex-start}
+#sourceCommit{overflow-wrap:anywhere}
+
+/* Toast visibility (warn/info fallback) */
+.toast{max-width:min(92vw, 520px)}
+.toast[data-tone="warn"], .toast[data-tone="info"]{
+  border-color: rgba(255,255,255,0.16);
+  background: rgba(28, 28, 28, 0.95);
+  color: #f5f5f5;
+}
+
+/* Small-screen topbar/actions readability */
+@media (max-width: 720px){
+  .topbar__actions{gap:8px}
+  .topbar__status{margin-left:auto}
+  #copyLinkBtnTop{width:100%}
+}
+@media (max-width: 520px){
+  .topbar__status{width:100%;justify-content:space-between}
+  .topbar__actions .btn--sm{flex:1 1 auto}
+}
+
+/* Prevent horizontal overflow in cards */
+.room-item__head,.room-active__head,.stage__head,.card__head{min-width:0}
+.room-item__title,.room-title,.card__title,.brand__name{overflow-wrap:anywhere}
+.copyrow__input{min-width:0;width:100%}
+
+/* Request buttons full-width on tiny screens */
+@media (max-width: 420px){
+  .request__actions{flex-direction:column}
+  .request__actions .btn{width:100%}
+}
+
+/* Final touch-ups */
+.copyrow__input{min-height:44px !important;height:44px !important}
+.tile__tag{font-size:10.5px !important;line-height:1.25;letter-spacing:.02em}
+.net-metric__k{font-size:10.5px !important}
+.net-metric__v{font-size:12px}
+.tile__kick,.tile__btn{min-height:30px}
+.switch{min-width:48px;min-height:28px}
+#bgColorInput{min-height:44px !important;height:44px !important}
+.screen-share-btn,.screen-settings-btn,.screen-preview-btn{min-height:40px}
+.chat-attach{min-width:40px;min-height:40px}
+.badge{font-size:11px}
+.topbar{padding-top:68px !important}
+@media (max-width: 720px){
+  .topbar{padding-top:62px !important}
+  .brand{margin-top:2px}
+}

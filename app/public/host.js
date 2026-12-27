@@ -225,7 +225,7 @@ async function createRoom({ maxParticipants, admin = false }) {
     else { myRoom = data.room; renderMyRoom(); toast('Комната создана. Ссылка готова.', 'ok'); announce('Комната создана. Ссылка готова.'); }
     return;
   }
-  if (res.status === 400 && data?.error === 'bad_limit') { toast(data?.message || 'Некорректный лимит участников (2–6).', 'error'); return; }
+  if (res.status === 400 && data?.error === 'bad_limit') { toast(data?.message || 'Некорректный лимит участников (2–50).', 'error'); return; }
   if (res.status === 409) {
     if (data?.error === 'owner_room_exists' && data?.room) { myRoom = data.room; renderMyRoom(); toast('У вас уже есть активная комната', 'info'); return; }
     if (admin) await loadRooms({ silent: true });

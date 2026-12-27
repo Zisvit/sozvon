@@ -82,6 +82,7 @@ export class CallEngine {
     this.speakBuf = null;
     this.speakTimer = null;
     this.audioContainer = null;
+    this.audioContainerOwned = false;
 
     this.localScreenStream = null;
     this.screenVideoTrack = null;
@@ -139,8 +140,10 @@ export class CallEngine {
     document.removeEventListener('pointerdown', this.boundUnlock);
     window.removeEventListener('pagehide', this.boundPageHide);
     if (this.audioContainer) {
-      this.audioContainer.remove();
+      if (this.audioContainerOwned) this.audioContainer.remove();
+      else this.audioContainer.replaceChildren();
       this.audioContainer = null;
+      this.audioContainerOwned = false;
     }
   }
 
@@ -1015,10 +1018,16 @@ export class CallEngine {
 
   ensureAudioContainer() {
     if (this.audioContainer && document.body.contains(this.audioContainer)) return this.audioContainer;
-    const box = document.createElement('div');
-    box.id = 'remoteAudio';
-    box.hidden = true;
-    document.body.appendChild(box);
+    let box = document.getElementById('remoteAudio');
+    if (box) {
+      this.audioContainerOwned = false;
+    } else {
+      box = document.createElement('div');
+      box.id = 'remoteAudio';
+      box.hidden = true;
+      document.body.appendChild(box);
+      this.audioContainerOwned = true;
+    }
     this.audioContainer = box;
     return box;
   }

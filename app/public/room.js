@@ -355,7 +355,7 @@ async function requestNotifyPermission() {
 
 function notifyJoinRequest(name, requestId) {
   const who = name || 'Гость';
-  toast('Заявка на вход', `${who} хочет войти в курилку.`, 'warn', 5000);
+  toast(`Заявка на вход: ${who} хочет войти в курилку.`, 'warn');
   announce(`Новая заявка на вход: ${who}`);
   startRingtone();
   if (!('Notification' in window)) return;
@@ -777,6 +777,9 @@ $('#qrBtn')?.addEventListener('click', () => {
   } catch { toast('Не удалось создать QR-код', 'error'); }
 });
 $('#qrCloseBtn')?.addEventListener('click', () => $('#qrDialog')?.close?.());
+$('#qrDialog')?.addEventListener('click', (e) => {
+  if (e.target === $('#qrDialog')) $('#qrDialog')?.close?.();
+});
 
 if (screenSettingsBtn && screenSettingsPanel) {
   const toggleScreenSettings = () => {
@@ -958,13 +961,15 @@ const BG_PRESETS = {
   sunset: { type: 'gradient', value: 'radial-gradient(900px 520px at 20% 15%, rgba(255,170,90,.28), transparent 60%), radial-gradient(800px 520px at 80% 30%, rgba(255,90,140,.18), transparent 62%), linear-gradient(180deg,#1a1020 0%,#09070b 100%)' },
   space: { type: 'gradient', value: 'radial-gradient(700px 420px at 20% 25%, rgba(120,160,255,.18), transparent 60%), radial-gradient(900px 520px at 75% 70%, rgba(180,120,255,.14), transparent 62%), radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,.8), transparent 60%), linear-gradient(180deg,#050814 0%,#020309 100%)' },
 };
+const DEFAULT_BG_PREVIEW = 'radial-gradient(900px 500px at 8% -10%, rgba(255,255,255,0.11), transparent 60%), radial-gradient(700px 420px at 92% 0%, rgba(255,255,255,0.07), transparent 62%), linear-gradient(180deg, #10141a 0%, #07090c 100%)';
 function syncBgPreview() {
   if (!bgPreview) return;
   const bg = getBackground();
   if (bg.type === 'image' && bg.value) { bgPreview.style.backgroundImage = `url("${bg.value}")`; bgPreview.style.backgroundColor = ''; }
   else if (bg.type === 'color' && bg.value) { bgPreview.style.backgroundImage = 'none'; bgPreview.style.backgroundColor = bg.value; }
   else if (bg.type === 'gradient' && bg.value) { bgPreview.style.backgroundImage = bg.value; bgPreview.style.backgroundColor = ''; }
-  else { bgPreview.style.backgroundImage = ''; bgPreview.style.backgroundColor = ''; }
+  else { bgPreview.style.backgroundImage = DEFAULT_BG_PREVIEW; bgPreview.style.backgroundColor = ''; }
+  if (bgColorInput && bg.type === 'color' && /^#[0-9a-f]{6}$/i.test(bg.value)) bgColorInput.value = bg.value;
 }
 bgPresets?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-bg]');
@@ -991,7 +996,7 @@ bgImageInput?.addEventListener('change', async (e) => {
     toast('Фон применён', 'ok');
   } catch (err) {
     console.warn(err);
-    toast('Не удалось загрузить фон', 'err');
+    toast('Не удалось загрузить фон', 'error');
   } finally { bgImageInput.value = ''; }
 });
 syncBgPreview();
@@ -1110,6 +1115,9 @@ $('#confirmEndBtn')?.addEventListener('click', (e) => {
   e.preventDefault();
   try { confirmDialog?.close('confirm'); } catch { try { confirmDialog?.close(); } catch {} }
   doEndRoom();
+});
+confirmDialog?.addEventListener('click', (e) => {
+  if (e.target === confirmDialog) confirmDialog.close('cancel');
 });
 confirmDialog?.addEventListener('close', () => {
   // If closed via form submit/value=confirm, ensure end happens.
