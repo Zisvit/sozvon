@@ -455,7 +455,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
           if (owner) {
             const own = rooms.getRoomByOwner(owner.ownerId);
             if (own && (!roomId || roomId === own.id)) {
-              sendJson(res, 200, { room: rooms.roomSummary(own.id) });
+              sendJson(res, 200, { room: rooms.roomSummary(own) });
               return;
             }
           }
