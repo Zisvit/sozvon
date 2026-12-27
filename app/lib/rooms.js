@@ -64,17 +64,20 @@ export class RoomManager {
         const room = {
           id: String(r.id),
           token: String(r.token),
+          tokenHash: crypto.createHash('sha256').update(String(r.token), 'utf8').digest(),
           ownerId: typeof r.ownerId === 'string' ? r.ownerId : null,
           createdAt: typeof r.createdAt === 'number' ? r.createdAt : now,
-          active: true,
-          host: null,
-          pending: new Map(),
-          participants: new Map(),
           maxParticipants: Number.isInteger(r.maxParticipants) ? r.maxParticipants : this.config.maxParticipants,
-          disconnectTimers: new Map(),
-          hostDisconnectTimer: null,
           chatHistory: [],
-          guestSessionSeq: 0,
+          host: {
+            client: null,
+            online: false,
+            state: { muted: false, speaking: false, screen: false },
+            graceTimer: null,
+          },
+          participants: new Map(),
+          pending: new Map(),
+          resumeEntries: new Map(),
         };
         this.rooms.set(room.id, room);
       }
