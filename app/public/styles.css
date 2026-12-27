@@ -3686,9 +3686,10 @@ html[data-compact="1"] .stage { gap: 8px; }
 }
 
 /* full layout editor */
-.layout-editor-bar{display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;pointer-events:none}
+.layout-editor-bar{display:none;position:fixed;top:10px;right:10px;left:auto;bottom:auto;z-index:9999;pointer-events:none;max-width:min(560px, calc(100vw - 20px))}
 .layout-editor-bar.is-on{display:block}
-.layout-editor-bar__inner{pointer-events:auto;max-width:1100px;margin:0 auto;background:rgba(20,22,28,.94);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 40px rgba(0,0,0,.45);backdrop-filter:blur(10px);border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.layout-editor-bar__inner{pointer-events:auto;margin:0;background:rgba(20,22,28,.58);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.28);backdrop-filter:blur(10px);border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;opacity:.88}
+.layout-editor-bar__inner:hover{opacity:1;background:rgba(20,22,28,.78)}
 .layout-editor-bar__actions{display:flex;gap:8px;flex-wrap:wrap}
 .layout-editable{outline:2px dashed color-mix(in srgb, var(--accent,#bdbdbd) 65%, #fff 10%) !important; outline-offset:3px; cursor:grab; position:relative}
 .layout-editable.is-dragging{opacity:.6; cursor:grabbing}
@@ -3711,3 +3712,6 @@ html[data-compact="1"] .stage { gap: 8px; }
 .setting-toggle__input[type="checkbox"]:checked{ background:color-mix(in srgb, var(--accent,#8ab4ff) 58%, #2a2f3a); border-color:color-mix(in srgb, var(--accent,#8ab4ff) 60%, #fff 10%); }
 .setting-toggle__input[type="checkbox"]:checked::after{ transform:translateX(18px); }
 .setting-toggle__input[type="checkbox"]:focus-visible{ box-shadow:0 0 0 2px rgba(138,180,255,.35); }
+.layout-editor-bar.is-min .layout-editor-bar__inner > span,
+.layout-editor-bar.is-min .layout-editor-bar__actions{display:none !important}
+.layout-editor-bar.is-min .layout-editor-bar__inner{padding:6px 8px; max-width:120px; margin-left:auto}

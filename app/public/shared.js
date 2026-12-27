@@ -1011,11 +1011,14 @@ function ensureEditorBar() {
   bar.className = 'layout-editor-bar';
   bar.innerHTML = `
     <div class="layout-editor-bar__inner">
-      <strong>Редактор интерфейса</strong>
-      <span class="muted muted--sm">Тяните блоки за заголовок. Тяните за угол — менять размер. Правая панель тоже двигается.</span>
+      <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%">
+        <strong style="font-size:13px">Редактор</strong>
+        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="hide" aria-label="Свернуть">_</button>
+      </div>
+      <span class="muted muted--sm">Тяните блоки за верх. Тяните за угол — размер.</span>
       <div class="layout-editor-bar__actions">
-        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="swap">Поменять стороны</button>
-        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="stack">Стек/Колонки</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="swap">Стороны</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="stack">Стек</button>
         <button type="button" class="btn btn--ghost btn--sm" data-layout-action="reset">Сброс</button>
         <button type="button" class="btn btn--primary btn--sm" data-layout-action="done">Готово</button>
       </div>
@@ -1029,6 +1032,7 @@ function ensureEditorBar() {
     if (a === 'reset') { try { localStorage.removeItem(LAYOUT_KEY); } catch {} applyLayoutPrefs({ ...LAYOUT_DEFAULT }); setEditMode(false); syncLayoutControls(); }
     if (a === 'swap') { setLayoutPrefs({ swap: !getLayoutPrefs().swap }); syncLayoutControls(); }
     if (a === 'stack') { const p=getLayoutPrefs(); setLayoutPrefs({ stack: !p.stack, preset: !p.stack ? 'stack':'classic' }); syncLayoutControls(); }
+    if (a === 'hide') { bar.classList.toggle('is-min'); }
   });
   return bar;
 }
