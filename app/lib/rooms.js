@@ -8,7 +8,7 @@ export class RoomError extends Error {
   }
 }
 
-const MAX_PENDING = 8;
+const MAX_PENDING = 50;
 
 const randomId = (prefix) => `${prefix}_${crypto.randomBytes(8).toString('hex')}`;
 const hashHex = (value) => crypto.createHash('sha256').update(String(value), 'utf8').digest('hex');
@@ -73,8 +73,8 @@ export class RoomManager {
   }
 
   createRoom(maxParticipants, { ownerId = null } = {}) {
-    if (this.rooms.size >= 5) {
-      throw new RoomError('ROOM_LIMIT', 'Слишком много активных комнат (макс. 5)');
+    if (this.rooms.size >= 20) {
+      throw new RoomError('ROOM_LIMIT', 'Слишком много активных комнат (макс. 20)');
     }
     if (ownerId) {
       const existing = this.getRoomByOwner(ownerId);
@@ -85,8 +85,8 @@ export class RoomManager {
     let max = this.config.maxParticipants;
     if (maxParticipants !== undefined && maxParticipants !== null && maxParticipants !== '') {
       const n = Number(maxParticipants);
-      if (!Number.isInteger(n) || n < 2 || n > 6) {
-        throw new RoomError('BAD_LIMIT', 'Лимит участников должен быть целым числом от 2 до 6');
+      if (!Number.isInteger(n) || n < 2 || n > 50) {
+        throw new RoomError('BAD_LIMIT', 'Лимит участников должен быть целым числом от 2 до 50');
       }
       max = n;
     }

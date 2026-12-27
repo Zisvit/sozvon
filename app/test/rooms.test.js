@@ -49,10 +49,8 @@ test('createRoom and summary', () => {
   assert.notEqual(room2.id, room.id);
   const list = rooms.listRooms();
   assert.equal(list.length, 2);
-  // cap 5
-  rooms.createRoom();
-  rooms.createRoom();
-  rooms.createRoom();
+  // cap 20
+  for (let i = list.length; i < 20; i++) rooms.createRoom();
   assert.throws(() => rooms.createRoom(), (e) => e instanceof RoomError && e.code === 'ROOM_LIMIT');
 });
 
@@ -141,7 +139,7 @@ test('guestResume and host grace timeout', async () => {
   assert.equal(again.last('room.closed').reason, 'host_timeout');
 });
 
-test('createRoom accepts manual maxParticipants 2..6', () => {
+test('createRoom accepts manual maxParticipants 2..50', () => {
   const rooms = makeRooms();
   const room = rooms.createRoom(2);
   assert.equal(room.maxParticipants, 2);
@@ -150,13 +148,16 @@ test('createRoom accepts manual maxParticipants 2..6', () => {
   const room6 = rooms.createRoom(6);
   assert.equal(room6.maxParticipants, 6);
   rooms.closeRoom(room6, 'ended');
+  const room50 = rooms.createRoom(50);
+  assert.equal(room50.maxParticipants, 50);
+  rooms.closeRoom(room50, 'ended');
   const roomDef = rooms.createRoom();
   assert.equal(roomDef.maxParticipants, 4);
 });
 
 test('createRoom rejects invalid maxParticipants', () => {
   const rooms = makeRooms();
-  for (const bad of [1, 7, 0, 3.5, 'abc', NaN]) {
+  for (const bad of [1, 51, 0, 3.5, 'abc', NaN]) {
     assert.throws(() => rooms.createRoom(bad), (e) => e instanceof RoomError && e.code === 'BAD_LIMIT');
   }
 });

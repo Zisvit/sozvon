@@ -49,7 +49,7 @@ test('loadConfig validation', () => {
   assert.throws(() => loadConfig({ ...ENV, HOST_PASSWORD: 'short' }), /HOST_PASSWORD/);
   assert.throws(() => loadConfig({ ...ENV, SESSION_SECRET: 'short' }), /SESSION_SECRET/);
   assert.throws(() => loadConfig({ ...ENV, TURN_SECRET: 'short' }), /TURN_SECRET/);
-  assert.throws(() => loadConfig({ ...ENV, MAX_PARTICIPANTS: '9' }), /MAX_PARTICIPANTS/);
+  assert.throws(() => loadConfig({ ...ENV, MAX_PARTICIPANTS: '51' }), /MAX_PARTICIPANTS/);
   assert.throws(() => loadConfig({ ...ENV, PORT: 'abc' }), /PORT/);
   const noTurn = loadConfig({ HOST_PASSWORD: ENV.HOST_PASSWORD, SESSION_SECRET: ENV.SESSION_SECRET, TURN_HOST: '' });
   assert.equal(noTurn.turnUrl, '');

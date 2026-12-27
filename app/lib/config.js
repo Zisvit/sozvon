@@ -57,7 +57,7 @@ export function loadConfig(env = process.env) {
       if (!turnUrls.includes(u)) turnUrls.push(u);
     }
   }
-  const maxParticipants = parseIntStrict(env.MAX_PARTICIPANTS, 4, 'MAX_PARTICIPANTS', 2, 6);
+  const maxParticipants = parseIntStrict(env.MAX_PARTICIPANTS, 4, 'MAX_PARTICIPANTS', 2, 50);
   const port = parseIntStrict(env.PORT, 18090, 'PORT', 1, 65535);
   const host = String(env.HOST ?? '127.0.0.1');
   const cookieSecure = env.COOKIE_SECURE !== 'false';

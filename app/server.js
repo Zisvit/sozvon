@@ -47,8 +47,8 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 96 * 1024 });
 const gateway = new Gateway({ rooms, config, logger });
 
-const WS_MAX_TOTAL = 200;
-const WS_MAX_PER_IP = 30;
+const WS_MAX_TOTAL = 1000;
+const WS_MAX_PER_IP = 60;
 const wsConnByIp = new Map();
 function wsIpCount(ip) { return wsConnByIp.get(ip) || 0; }
 function wsIpInc(ip) { wsConnByIp.set(ip, wsIpCount(ip) + 1); }
