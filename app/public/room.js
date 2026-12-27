@@ -867,7 +867,17 @@ async function loadSourceInfo() {
     const commit = $('#sourceCommit');
     if (commit) commit.textContent = `sozvon · ${data.branch || 'main'}${data.commit ? ' · ' + data.commit : ''}`;
     const link = $('#sourceRepoLink');
-    if (link && data.url) { link.href = data.url; link.hidden = false; }
+    if (link && data.url) { link.href = data.url; link.hidden = false; link.textContent = 'Открыть репозиторий ↗'; }
+    const ver = $('#settingsVersion');
+    if (ver) ver.textContent = `v${data.version || '?'}${data.commit ? ` (${data.commit})` : ''}`;
+  } catch { /* ignore */ }
+  // Fallback: version endpoint
+  try {
+    const ver = $('#settingsVersion');
+    if (ver && (ver.textContent === '—' || !ver.textContent)) {
+      const { res, data } = await api('/api/version');
+      if (res.ok && data?.version) ver.textContent = `v${data.version}${data.commit ? ` (${data.commit})` : ''}`;
+    }
   } catch { /* ignore */ }
 }
 $('#settingsBtn')?.addEventListener('click', () => {

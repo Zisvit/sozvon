@@ -261,12 +261,13 @@
         </div>
 
         <div class="setting-toggle setting-toggle--stack source-box">
-          <span class="setting-toggle__label">Репозиторий с исходниками</span>
+          <span class="setting-toggle__label">Исходный код</span>
           <div class="source-box__meta">
-            <span id="sourceCommit" class="source-box__commit">sozvon · main</span>
+            <span id="sourceCommit" class="source-box__commit">sozvon</span>
             <a id="sourceRepoLink" class="source-box__link" href="#" target="_blank" rel="noopener noreferrer" hidden>Открыть репозиторий ↗</a>
           </div>
-          <a id="sourceDownload" class="btn btn--secondary btn--sm" href="{{BASE}}/api/source.tar.gz" download="sozvon-source.tar.gz">Скачать исходники (.tar.gz)</a>
+          <p class="muted muted--sm">Версия: <span id="settingsVersion">—</span></p>
+          <a id="sourceDownload" class="source-box__link" href="{{BASE}}/api/source.tar.gz" download="sozvon-source.tar.gz">Скачать архив исходников (.tar.gz)</a>
           <p class="muted muted--sm">Архив без секретов: .env, ключи, node_modules и .git исключены. Скачивание доступно только хосту.</p>
       </div>
     </div>

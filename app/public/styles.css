@@ -2453,10 +2453,10 @@ body::after {
 }
 .snowflake { position:absolute; top:-10vh; color:rgba(255,255,255,.78); text-shadow:0 0 8px rgba(255,255,255,.25); animation: snow-fall linear infinite; will-change: transform; user-select:none; }
 .garland { position: fixed; top: 0; left: 0; right: 0; height: 44px; z-index: 3; pointer-events: none; display:flex; justify-content:center; gap:18px; padding:6px 12px; background:linear-gradient(180deg,rgba(255,255,255,.05),transparent); }
-.garland span { width:8px; height:8px; border-radius:999px; background:rgba(255,255,255,.88); box-shadow:0 0 10px rgba(255,255,255,.55),0 0 22px rgba(255,255,255,.18); margin-top:10px; position:relative; animation: garland-twinkle 2.4s ease-in-out infinite; }
-.garland span:nth-child(3n){ opacity:.45; transform:scale(.8); animation-duration:3.1s; }
-.garland span:nth-child(4n){ opacity:.9; transform:scale(1.2); animation-duration:1.9s; }
-.garland span:nth-child(5n){ opacity:.6; animation-duration:2.7s; }
+.garland > span:not([class]) { width:8px; height:8px; border-radius:999px; background:rgba(255,255,255,.88); box-shadow:0 0 10px rgba(255,255,255,.55),0 0 22px rgba(255,255,255,.18); margin-top:10px; position:relative; animation: garland-twinkle 2.4s ease-in-out infinite; }
+.garland > span:not([class]):nth-child(3n){ opacity:.45; transform:scale(.8); animation-duration:3.1s; }
+.garland > span:not([class]):nth-child(4n){ opacity:.9; transform:scale(1.2); animation-duration:1.9s; }
+.garland > span:not([class]):nth-child(5n){ opacity:.6; animation-duration:2.7s; }
 .garland::before { content:''; position:absolute; left:2%; right:2%; top:10px; height:18px; border-bottom:1px solid rgba(255,255,255,.18); border-radius:0 0 50% 50% / 0 0 100% 100%; }
 .brand__tag { letter-spacing: .12em; }
 .brand__tag::after { content: ' · NY 2026'; color: rgba(255,255,255,.7); font-weight: 600; }
@@ -2860,8 +2860,10 @@ main{padding-top:10px}
 .garland__glass{
   position:absolute;top:6px;left:50%;transform:translateX(-50%);
   width:14px;height:18px;border-radius:50% 50% 45% 45%;
+  background: var(--bulb-color);
   background: radial-gradient(35% 35% at 35% 30%, rgba(255,255,255,.95), rgba(255,255,255,0) 60%),
               linear-gradient(180deg, color-mix(in srgb, var(--bulb-color) 85%, white), var(--bulb-color));
+  box-shadow: inset 0 -4px 6px rgba(0,0,0,.18), 0 0 10px rgba(255,220,120,.35);
   box-shadow: inset 0 -4px 6px rgba(0,0,0,.18), 0 0 10px color-mix(in srgb, var(--bulb-color) 70%, transparent);
 }
 .garland__glow{ display:none !important; }
