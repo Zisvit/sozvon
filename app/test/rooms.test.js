@@ -135,8 +135,10 @@ test('guestResume and host grace timeout', async () => {
   rooms.disconnect(host);
   assert.equal(guest.last('room.closed') || again.last('room.closed') || host.last('room.closed'), undefined);
   await new Promise((r) => setTimeout(r, 550));
-  assert.equal(rooms.activeRoom, null);
-  assert.equal(again.last('room.closed').reason, 'host_timeout');
+  // Комната не должна пропадать сама: только явное завершение удаляет/закрывает её.
+  assert.ok(rooms.getRoomById(room.id));
+  assert.equal(rooms.getRoomById(room.id).host.online, false);
+  assert.equal(again.last('room.closed'), undefined);
 });
 
 test('createRoom accepts manual maxParticipants 2..50', () => {

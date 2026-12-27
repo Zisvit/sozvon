@@ -42,11 +42,9 @@ export class RoomManager {
   sweep(now = Date.now()) {
     for (const room of [...this.rooms.values()]) {
       if (!room.active) { this.rooms.delete(room.id); continue; }
-      const age = now - (room.createdAt || now);
-      const hasPeople = room.host.online || room.participants.size > 0 || room.pending.size > 0;
-      if (age > (this.config.maxRoomAgeMs || 12 * 3600_000) && !hasPeople) {
-        this.closeRoom(room, 'expired');
-      }
+      // Комнаты не удаляем автоматически — только явным действием пользователя.
+      // (persistent/обычные остаются видимыми в интерфейсе до "Завершить/Удалить".)
+      void now;
     }
   }
 
@@ -60,12 +58,13 @@ export class RoomManager {
       for (const r of rooms) {
         if (!r || !r.id || !r.token) continue;
         if (r.active === false) continue;
-        if (typeof r.createdAt === 'number' && now - r.createdAt > (this.config.maxRoomAgeMs || 12*3600_000)) continue;
+        // Не удаляем комнаты по возрасту — они должны оставаться до явного завершения.
         const room = {
           id: String(r.id),
           token: String(r.token),
           tokenHash: crypto.createHash('sha256').update(String(r.token), 'utf8').digest(),
           ownerId: typeof r.ownerId === 'string' ? r.ownerId : null,
+          persistent: !!r.persistent,
           createdAt: typeof r.createdAt === 'number' ? r.createdAt : now,
           maxParticipants: Number.isInteger(r.maxParticipants) ? r.maxParticipants : this.config.maxParticipants,
           chatHistory: [],
@@ -108,6 +107,7 @@ export class RoomManager {
           id: r.id,
           token: r.token,
           ownerId: r.ownerId || null,
+          persistent: !!r.persistent,
           createdAt: r.createdAt,
           active: true,
           maxParticipants: r.maxParticipants,
@@ -163,7 +163,7 @@ export class RoomManager {
     return null;
   }
 
-  createRoom(maxParticipants, { ownerId = null } = {}) {
+  createRoom(maxParticipants, { ownerId = null, persistent = false } = {}) {
     if (this.rooms.size >= 20) {
       throw new RoomError('ROOM_LIMIT', 'Слишком много активных комнат (макс. 20)');
     }
@@ -185,6 +185,7 @@ export class RoomManager {
     const room = {
       id: randomId('room'),
       ownerId: ownerId || null,
+      persistent: !!persistent,
       token,
       tokenHash: crypto.createHash('sha256').update(token, 'utf8').digest(),
       createdAt: Date.now(),
@@ -201,7 +202,7 @@ export class RoomManager {
       resumeEntries: new Map(),
     };
     this.rooms.set(room.id, room);
-    this.log(`room created ${room.id} max=${max} owner=${ownerId ? 'yes' : 'admin'}`);
+    this.log(`room created ${room.id} max=${max} owner=${ownerId ? 'yes' : 'admin'} persistent=${room.persistent ? 'yes' : 'no'}`);
     this._scheduleSave();
     return room;
   }
@@ -226,6 +227,7 @@ export class RoomManager {
       pending: room.pending.size,
       maxParticipants: room.maxParticipants,
       hostOnline: room.host.online,
+      persistent: !!room.persistent,
     };
   }
 
@@ -645,7 +647,47 @@ export class RoomManager {
 
   hostEnd(client) {
     const room = this.assertHost(client);
-    this.closeRoom(room, 'host_ended');
+    if (room.persistent) this.endRoomSession(room, 'host_ended');
+    else this.closeRoom(room, 'host_ended');
+  }
+
+  endRoomSession(room, reason) {
+    if (!room || !this.rooms.has(room.id)) return;
+    clearTimeout(room.host.graceTimer);
+    room.host.graceTimer = null;
+    for (const req of room.pending.values()) {
+      clearTimeout(req.timer);
+      this.meta.set(req.client, { role: 'idle' });
+      try {
+        req.client.send({ type: 'join.declined', reason: 'room_closed' });
+        req.client.close(4003, 'closed');
+      } catch {}
+    }
+    room.pending.clear();
+    for (const entry of room.resumeEntries.values()) clearTimeout(entry.timer);
+    room.resumeEntries.clear();
+    for (const p of room.participants.values()) {
+      this.meta.set(p.client, { role: 'idle' });
+      try {
+        p.client.send({ type: 'room.closed', reason });
+        p.client.close(4003, 'closed');
+      } catch {}
+    }
+    room.participants.clear();
+    if (room.host.client) {
+      const hc = room.host.client;
+      this.meta.set(hc, { role: 'idle' });
+      try {
+        hc.send({ type: 'room.closed', reason });
+        hc.close(4003, 'closed');
+      } catch {}
+      room.host.client = null;
+    }
+    room.host.online = false;
+    room.host.state = { muted: false, speaking: false, screen: false };
+    room.chatHistory = [];
+    this.log(`room session ended ${room.id} reason=${reason} persistent=yes`);
+    this._scheduleSave();
   }
 
   closeRoom(room, reason) {
@@ -875,7 +917,12 @@ export class RoomManager {
       this.broadcastGuests(room, { type: 'host.offline' });
       clearTimeout(room.host.graceTimer);
       room.host.graceTimer = setTimeout(() => {
-        if (this.rooms.has(room.id) && !room.host.online) this.closeRoom(room, 'host_timeout');
+        if (this.rooms.has(room.id) && !room.host.online) {
+          // Не удаляем комнату без явного действия пользователя: она должна
+          // оставаться в интерфейсе, пока не нажмут "Завершить/Удалить".
+          room.host.online = false;
+          this._scheduleSave();
+        }
       }, this.config.hostGraceMs);
       room.host.graceTimer.unref?.();
       return;

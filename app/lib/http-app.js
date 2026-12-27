@@ -557,6 +557,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
           const admin = isHost(req);
           const owner = getOwner(req);
           const roomId = parsed.searchParams.get('roomId');
+          const fullDelete = parsed.searchParams.get('delete') === '1' || parsed.searchParams.get('full') === '1';
           let room = roomId ? rooms.getRoomById(roomId) : (admin ? rooms.activeRoom : null);
           if (!room && !admin && owner) room = rooms.getRoomByOwner(owner.ownerId);
           if (!admin) {
@@ -565,8 +566,11 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
               return;
             }
           }
-          if (room) rooms.closeRoom(room, 'ended');
-          sendJson(res, 200, { ok: true });
+          if (room) {
+            if (room.persistent && !fullDelete) rooms.endRoomSession(room, 'ended');
+            else rooms.closeRoom(room, 'ended');
+          }
+          sendJson(res, 200, { ok: true, room: room && room.persistent && !fullDelete ? rooms.roomSummary(room) : null });
           return;
         }
         sendJson(res, 405, { error: 'method_not_allowed' });
@@ -613,7 +617,8 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         }
         try {
           const requestedMax = Object.prototype.hasOwnProperty.call(body, 'maxParticipants') ? body.maxParticipants : undefined;
-          const room = rooms.createRoom(requestedMax, { ownerId: admin ? null : owner.ownerId });
+          const persistent = !!body.persistent;
+          const room = rooms.createRoom(requestedMax, { ownerId: admin ? null : owner.ownerId, persistent });
           sendJson(res, 201, { room: rooms.roomSummary(room), owned: !admin });
           return;
         } catch (err) {
