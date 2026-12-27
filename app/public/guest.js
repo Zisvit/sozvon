@@ -626,7 +626,15 @@ function bindEngine(inst) {
           INVALID_MESSAGE: 'Некорректное сообщение.',
           INTERNAL: 'Внутренняя ошибка сервера.',
         };
-        toast(map[detail.code] || 'Ошибка соединения с сервером. Попробуйте ещё раз.', 'error');
+        const text = map[detail.code] || 'Ошибка соединения с сервером. Попробуйте ещё раз.';
+        if (!inCall && detail.code === 'RATE_LIMITED') {
+          stopEngine();
+          showEntry();
+          setJoinError(text);
+          announce(text);
+        } else {
+          toast(text, 'error');
+        }
         break;
       }
       case 'chat-message':

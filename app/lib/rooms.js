@@ -133,7 +133,8 @@ export class RoomManager {
     const list = this._pruneJoinAttempts(key, now);
     const burstWindowMs = 10 * 1000;
     const burst = list.filter((t) => now - t < burstWindowMs).length;
-    if (burst >= 3 || list.length >= 30) {
+    // Allow small groups behind one NAT while still rate-limiting abuse.
+    if (burst >= 10 || list.length >= 60) {
       return { allowed: false };
     }
     list.push(now);

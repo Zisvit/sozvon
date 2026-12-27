@@ -815,7 +815,11 @@ export class CallEngine {
       this.closeAllConnections({ removePeers: true });
     }
     if (msg.livekit && msg.livekit.enabled) {
-      try { await this.maybeStartSfu(msg.livekit); } catch (e) { console.warn('[sfu] connect failed, falling back to mesh', e); this.sfuMode = false; }
+      try { await this.maybeStartSfu(msg.livekit); } catch (e) {
+        console.warn('[sfu] connect failed, falling back to mesh', e);
+        try { await this.sfu?.disconnect?.(); } catch {}
+        this.sfu = null; this.sfuMode = false; this.sfuRoomName = null; this.sfuIdentity = null;
+      }
     }
     const seen = new Set();
     for (const p of guests) {
@@ -897,7 +901,11 @@ export class CallEngine {
     if (Array.isArray(msg.iceServers) && msg.iceServers.length) this.iceServers = msg.iceServers;
     this.closeAllConnections({ removePeers: true });
     if (msg.livekit && msg.livekit.enabled) {
-      try { await this.maybeStartSfu(msg.livekit); } catch (e) { console.warn('[sfu] connect failed, falling back to mesh', e); this.sfuMode = false; }
+      try { await this.maybeStartSfu(msg.livekit); } catch (e) {
+        console.warn('[sfu] connect failed, falling back to mesh', e);
+        try { await this.sfu?.disconnect?.(); } catch {}
+        this.sfu = null; this.sfuMode = false; this.sfuRoomName = null; this.sfuIdentity = null;
+      }
     }
     const list = Array.isArray(msg.participants) ? msg.participants : [];
     for (const p of list) {
@@ -929,7 +937,11 @@ export class CallEngine {
     this.sfuMode = true;
     this.sfuRoomName = livekit.roomName;
     this.sfuIdentity = livekit.token;
-    await sfu.connect({ url: livekit.url, token: livekit.token, iceServers: this.iceServers });
+    const timeoutMs = 4000;
+    await Promise.race([
+      sfu.connect({ url: livekit.url, token: livekit.token, iceServers: this.iceServers }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('sfu connect timeout')), timeoutMs)),
+    ]);
     // publish existing local tracks
     if (this.localStream) {
       try { await sfu.setMicrophoneEnabled(!this.self.muted); } catch (e) { console.warn('[sfu] mic publish', e); }
