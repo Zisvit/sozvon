@@ -62,7 +62,7 @@ export function loadConfig(env = process.env) {
   const host = String(env.HOST ?? '127.0.0.1');
   const cookieSecure = env.COOKIE_SECURE !== 'false';
   const pendingTimeoutMs = parseIntStrict(env.PENDING_TIMEOUT_MS, 120000, 'PENDING_TIMEOUT_MS', 500, 3600000);
-  const guestResumeMs = parseIntStrict(env.GUEST_RESUME_MS, 30000, 'GUEST_RESUME_MS', 500, 3600000);
+  const guestResumeMs = parseIntStrict(env.GUEST_RESUME_MS, 1800000, 'GUEST_RESUME_MS', 500, 7200000);
   const hostGraceMs = parseIntStrict(env.HOST_GRACE_MS, 60000, 'HOST_GRACE_MS', 500, 3600000);
 
   const stunUrlsRaw = String(env.STUN_URLS ?? '').trim();

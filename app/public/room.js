@@ -1221,7 +1221,7 @@ function syncProfileUI() {
 }
 syncProfileUI();
 
-async function fileToDataUrl(file, max = 128, quality = 0.82) {
+async function fileToDataUrl(file, max = 256, quality = 0.9) {
   if (!file) return '';
   const data = await new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -1247,7 +1247,7 @@ async function fileToDataUrl(file, max = 128, quality = 0.82) {
 }
 
 async function fileToAvatarDataUrl(file) {
-  return fileToDataUrl(file, 128, 0.82);
+  return fileToDataUrl(file, 256, 0.9);
 }
 
 avatarInput?.addEventListener('change', async () => {

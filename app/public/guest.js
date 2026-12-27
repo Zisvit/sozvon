@@ -493,7 +493,22 @@ function showDeclined(detail) {
   toast(copy.title, 'error');
 }
 
+let _autoRejoinTried = false;
 function showEndedReason(reason, message) {
+  // Auto-rejoin once for stale session/resume after reload/deploy.
+  if ((reason === 'resume_expired' || reason === 'network') && !_autoRejoinTried && (token || openRoomId) && !endedByUser) {
+    _autoRejoinTried = true;
+    try {
+      const key = token || openRoomId;
+      if (key) sessionStorage.removeItem(`sozvon.resume.${key}`);
+    } catch {}
+    const savedName = (() => { try { return (getProfile().name || '').trim(); } catch { return ''; } })();
+    if (savedName) {
+      toast('Переподключаемся…', 'info');
+      setTimeout(() => { try { startJoinWithName(savedName); } catch { showEnded((ENDED_COPY[reason]||{})); } }, 350);
+      return;
+    }
+  }
   const copy = ENDED_COPY[reason] || {
     title: 'Звонок завершён',
     text: message || 'Соединение с комнатой потеряно.',
@@ -786,6 +801,7 @@ function bindEngine(inst) {
 
 function startJoinWithName(name) {
   setJoinError('');
+  _autoRejoinTried = false;
   try { setProfile({ name }); } catch {}
   stopEngine();
   const inst = new CallEngine({ role: 'guest', token, guestName: name, roomId: openRoomId || '' });
@@ -1013,6 +1029,40 @@ if (!token && !isPublicJoin && !isOpenJoin) {
   } catch {}
 }
 
+async function fileToAvatarDataUrl(file) {
+  if (!file) return '';
+  const data = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('read'));
+    r.readAsDataURL(file);
+  });
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('img')); i.src = data;
+  });
+  const max = 256, quality = 0.9;
+  const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+  const w = Math.max(1, Math.round((img.width || 1) * scale));
+  const h = Math.max(1, Math.round((img.height || 1) * scale));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#111'; ctx.fillRect(0,0,w,h); ctx.drawImage(img,0,0,w,h);
+  return c.toDataURL('image/jpeg', quality);
+}
+function syncGuestProfileUI() {
+  try {
+    const p = getProfile();
+    const name = (p?.name || '').trim();
+    const av = p?.avatar || '';
+    const prev = document.getElementById('guestAvatarPreviewSettings');
+    const nameEl = document.getElementById('guestNameSettings');
+    if (nameEl && !nameEl.value && name) nameEl.value = name;
+    if (prev) {
+      prev.replaceChildren();
+      if (av) { const img=document.createElement('img'); img.src=av; img.alt=''; img.className='avatar__photo'; img.style.width='100%'; img.style.height='100%'; img.style.objectFit='cover'; prev.appendChild(img); }
+      else prev.textContent = initials(name || '?');
+    }
+  } catch {}
+}
 function initSettings() {
   const settingsDialog = $('#settingsDialog');
   const settingsBtn = $('#settingsBtn');
@@ -1025,9 +1075,9 @@ function initSettings() {
   closeBtn?.addEventListener('click', () => settingsDialog?.close());
   settingsDialog?.addEventListener('click', (e) => { if (e.target === settingsDialog) settingsDialog.close(); });
   const liteModeToggle = $('#liteModeToggle');
-  if (liteModeToggle) { const sync=()=>{const on=isLiteMode(); liteModeToggle.checked=on; liteModeToggle.setAttribute('aria-checked',String(on));}; sync(); liteModeToggle.addEventListener('change',()=>{const on=setLiteMode(!!liteModeToggle.checked); sync(); toast(on?'Лёгкий режим включён':'Лёгкий режим выключен','info'); if(!on) setTimeout(()=>location.reload(),250);}); }
+  if (liteModeToggle) { const sync=()=>{const on=isLiteMode(); liteModeToggle.checked=on; liteModeToggle.setAttribute('aria-checked',String(on));}; sync(); liteModeToggle.addEventListener('change',()=>{const on=setLiteMode(!!liteModeToggle.checked); sync(); toast(on?'Лёгкий режим включён':'Лёгкий режим выключен (эффект декора полностью после перезагрузки)','info'); }); }
   const snowCapsToggle = $('#snowCapsToggle');
-  if (snowCapsToggle) { const sync=()=>{const on=getSnowCapsEnabled(); snowCapsToggle.checked=on; snowCapsToggle.setAttribute('aria-checked',String(on));}; sync(); snowCapsToggle.addEventListener('change',()=>{setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); location.reload();}); }
+  if (snowCapsToggle) { const sync=()=>{const on=getSnowCapsEnabled(); snowCapsToggle.checked=on; snowCapsToggle.setAttribute('aria-checked',String(on));}; sync(); snowCapsToggle.addEventListener('change',()=>{setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); if(!snowCapsToggle.checked){ document.querySelectorAll('.snow-cap').forEach(n=>n.remove()); } else { toast('Снег включён. Для появления шапок перезагрузите страницу (сессия восстановится).','info'); } }); }
   const compactModeToggle = $('#compactModeToggle');
   if (compactModeToggle) { const sync=()=>{const on=getCompactMode(); compactModeToggle.checked=on; compactModeToggle.setAttribute('aria-checked',String(on));}; sync(); compactModeToggle.addEventListener('change',()=>{setCompactMode(!!compactModeToggle.checked); sync();}); }
   const bigTextToggle = $('#bigTextToggle');
@@ -1043,6 +1093,32 @@ function initSettings() {
   syncPaletteUi();
   palettePicker?.addEventListener('click', (e) => { const btn = e.target.closest('[data-palette]'); if(!btn) return; const val = btn.getAttribute('data-palette'); if(val==='custom'){ try{paletteColor?.click();}catch{} setPalette('custom'); syncPaletteUi(); return;} if(val){ setPalette(val); syncPaletteUi(); }});
   paletteColor?.addEventListener('input', () => { setCustomAccent(paletteColor.value); setPalette('custom'); syncPaletteUi(); });
+
+  // profile/avatar
+  syncGuestProfileUI();
+  document.getElementById('guestProfileSave')?.addEventListener('click', () => {
+    const name = String(document.getElementById('guestNameSettings')?.value || '').trim().slice(0, 40);
+    if (name) { try { setProfile({ name }); } catch {} if (nameInput && !nameInput.value) nameInput.value = name; toast('Профиль сохранён', 'ok'); }
+    syncGuestProfileUI();
+  });
+  const avInput = document.getElementById('guestAvatarFileSettings');
+  document.getElementById('guestAvatarPickSettings')?.addEventListener('click', () => avInput?.click());
+  avInput?.addEventListener('change', async () => {
+    const file = avInput.files && avInput.files[0];
+    if (!file) return;
+    try {
+      const avatar = await fileToAvatarDataUrl(file);
+      setProfile({ avatar });
+      syncGuestProfileUI();
+      toast('Аватар сохранён');
+    } catch { toast('Не удалось загрузить аватар', 'error'); }
+    finally { avInput.value = ''; }
+  });
+  document.getElementById('guestAvatarRemoveSettings')?.addEventListener('click', () => {
+    try { setProfile({ avatar: '' }); } catch {}
+    syncGuestProfileUI();
+    toast('Аватар убран', 'info');
+  });
 }
 initSettings();
 try{initLayoutControls();}catch{}

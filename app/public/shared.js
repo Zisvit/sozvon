@@ -730,14 +730,14 @@ function initSnowCaps() {
     cap.c.style.left = '2px';
     cap.c.style.width = 'calc(100% - 4px)';
     const w = Math.max(60, Math.floor(cap.card.clientWidth - 4));
-    const h = 69;
+    const h = 40;
     if (cap.c.width !== w || cap.c.height !== h) {
       cap.c.width = w; cap.c.height = h;
-      // больше снега и более естественный рельеф
-      cap.h = Array.from({length:w}, (_,i) => 10 + Math.random()*12 + Math.sin(i*0.10)*2.8 + Math.sin(i*0.035)*3.5);
+      // тонкая аккуратная шапка
+      cap.h = Array.from({length:w}, (_,i) => 4 + Math.random()*4 + Math.sin(i*0.12)*1.2 + Math.sin(i*0.04)*1.4);
       cap.n = Array.from({length:w}, () => Math.random());
       cap.bump = Array.from({length:w}, () => Math.random());
-      cap.warmup = 6;
+      cap.warmup = 4;
     }
   }
 
@@ -747,23 +747,21 @@ function initSnowCaps() {
     ctx.clearRect(0,0,c.width,c.height);
     const base = c.height;
     const radius = Math.max(parseFloat(cap.c.style.borderTopLeftRadius) || 0, parseFloat(cap.c.style.borderTopRightRadius) || 0);
-    const edgePad = Math.max(24, Math.min(56, Math.floor(c.width * 0.08), radius + 18));
-    // снег лежит на верхней кромке панели: у закруглений чуть приподнят
-    const baseY = base - 11;
+    const edgePad = Math.max(18, Math.min(40, Math.floor(c.width * 0.07), radius + 12));
+    // тонкая линия снега строго по верхней кромке
+    const baseY = base - 6;
     const pts = [];
     for (let x=0;x<c.width;x++) {
       const t = Math.min(x, c.width - 1 - x);
-      // сильный спад к самому краю, чтобы не было "квадратного" обреза
-      const edgeFade = Math.min(1, t / Math.max(14, edgePad * 0.55));
+      const edgeFade = Math.min(1, t / Math.max(12, edgePad * 0.5));
       const edgeFadeSmooth = edgeFade * edgeFade * (3 - 2 * edgeFade);
-      // подъём у скруглённых углов, чтобы снег "обнимал" радиус
       const cornerZone = Math.max(0, edgePad - t);
-      const cornerLift = cornerZone > 0 ? Math.pow(cornerZone / edgePad, 1.8) * Math.min(12, radius * 0.35 + 5) : 0;
-      const taper = Math.min(1, t / Math.max(10, edgePad * 0.9));
-      const smoothTaper = 0.45 + 0.55 * (taper * taper * (3 - 2 * taper));
-      const pile = Math.max(0, ((h[x] || 0) * smoothTaper + cornerLift) * (0.15 + 0.85 * edgeFadeSmooth));
-      const noise = ((cap.n[x]||0)-0.5) * 0.8 * edgeFadeSmooth;
-      pts[x] = baseY - Math.max(0.2, pile + noise);
+      const cornerLift = cornerZone > 0 ? Math.pow(cornerZone / edgePad, 2.1) * Math.min(4, radius * 0.12 + 1.5) : 0;
+      const taper = Math.min(1, t / Math.max(8, edgePad * 0.85));
+      const smoothTaper = 0.55 + 0.45 * (taper * taper * (3 - 2 * taper));
+      const pile = Math.max(0, ((h[x] || 0) * smoothTaper + cornerLift) * (0.2 + 0.8 * edgeFadeSmooth));
+      const noise = ((cap.n[x]||0)-0.5) * 0.45 * edgeFadeSmooth;
+      pts[x] = baseY - Math.max(0.15, pile + noise);
     }
     // smoothing
     let smooth = pts.slice();
@@ -869,19 +867,18 @@ function initSnowCaps() {
     for (const cap of caps) {
       if (cap.warmup == null) cap.warmup = 6;
       sizeCap(cap);
-      const max = 26;
+      const max = 10;
       for (let i=1;i<cap.h.length-1;i++) {
-        if (cap.h[i] > max) { const excess=(cap.h[i]-max)*0.2; cap.h[i]-=excess; cap.h[i-1]+=excess*0.5; cap.h[i+1]+=excess*0.5; }
+        if (cap.h[i] > max) { const excess=(cap.h[i]-max)*0.22; cap.h[i]-=excess; cap.h[i-1]+=excess*0.5; cap.h[i+1]+=excess*0.5; }
         const avg=(cap.h[i-1]+cap.h[i]+cap.h[i+1])/3;
-        cap.h[i]+= (avg-cap.h[i]) * 0.16;
+        cap.h[i]+= (avg-cap.h[i]) * 0.18;
       }
-      // оседание: чуть больше снега остаётся
+      // тонкая шапка: мало снега
       for (let i=0;i<cap.h.length;i++) {
-        const settleRate = cap.warmup > 0 ? 0.0008 : 0.00035;
+        const settleRate = cap.warmup > 0 ? 0.0012 : 0.00055;
         cap.h[i] *= (1 - settleRate);
-        // лёгкое пополнение (снег продолжает падать)
-        if (cap.warmup <= 0 && Math.random() < 0.025) cap.h[i] = Math.min(28, cap.h[i] + 0.55 + Math.random()*0.55);
-        if (cap.h[i] < 0.8) cap.h[i] = 0.8;
+        if (cap.warmup <= 0 && Math.random() < 0.018) cap.h[i] = Math.min(11, cap.h[i] + 0.25 + Math.random()*0.35);
+        if (cap.h[i] < 0.5) cap.h[i] = 0.5;
       }
       if (cap.warmup > 0) cap.warmup -= 1;
       draw(cap);

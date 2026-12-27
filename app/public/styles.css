@@ -3439,16 +3439,16 @@ body.page--room .chat-log:empty + .empty-note{flex:1 1 auto;display:flex;align-i
 /* Snow cap: sits on rounded panel top */
 .snow-cap{
   position:absolute !important;
-  top:-61px !important;
+  top:-34px !important;
   left:2px !important;
   width:calc(100% - 4px) !important;
-  height:69px !important;
+  height:40px !important;
   pointer-events:auto;
   z-index:3 !important;
   background:transparent !important;
   border:0 !important;
   box-shadow:none !important;
-  filter:drop-shadow(0 2px 2px rgba(180,210,235,.10));
+  filter:drop-shadow(0 1px 1px rgba(180,210,235,.08));
   overflow:hidden !important;
   border-bottom-left-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
