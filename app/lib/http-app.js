@@ -443,6 +443,23 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         return;
       }
 
+      if (pathname === '/api/host/stats') {
+        if (method !== 'GET') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
+        if (!isHost(req)) { sendJson(res, 401, { error: 'unauthorized' }); return; }
+        const mem = process.memoryUsage();
+        sendJson(res, 200, {
+          ok: true,
+          version: getVersionInfo(),
+          uptimeSec: Math.round(process.uptime()),
+          rooms: rooms.listRooms().length,
+          sfu: !!config.livekitEnabled,
+          rssMb: Math.round(mem.rss / 1024 / 1024),
+          heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024),
+          now: Date.now(),
+        });
+        return;
+      }
+
       if (pathname === '/api/host/room') {
         if (method === 'GET') {
           const admin = isHost(req);
