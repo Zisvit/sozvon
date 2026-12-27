@@ -789,6 +789,15 @@ export class CallEngine {
         return;
       }
     }
+    if (msg.code === 'FORBIDDEN' && this.role === 'host') {
+      // Stale WS/meta race: re-attach silently. Do not spam toasts.
+      const now = Date.now();
+      if (!this._forbiddenRetryAt || now - this._forbiddenRetryAt > 1500) {
+        this._forbiddenRetryAt = now;
+        try { this.send({ type: 'host.join', roomId: this.roomId || undefined }); } catch {}
+      }
+      return;
+    }
     this.emit('server-error', { code: msg.code, message: msg.message || 'Ошибка сервера' });
   }
 

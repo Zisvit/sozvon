@@ -212,7 +212,7 @@ function renderScreenState(st = {}) {
 let engine = null;
 const chatTyping = bindTyping({ getEngine: () => engine, chatInput, chatForm });
 const qualityWatchdog = createQualityWatchdog({ getEngine: () => engine, toastFn: toast });
-const selectedRoomId = new URLSearchParams(location.search).get('roomId') || '';
+let selectedRoomId = new URLSearchParams(location.search).get('roomId') || '';
 
 let netStatsTimer = null;
 function qualityLabel(q) {
@@ -683,7 +683,12 @@ function startRoom(room) {
   if (roomLink) roomLink.value = roomUrl;
   startTimer();
 
-  engine = new CallEngine({ role: 'host', roomId: selectedRoomId });
+  const actualRoomId = room.roomId || room.id || selectedRoomId;
+  if (actualRoomId && actualRoomId !== selectedRoomId) {
+    selectedRoomId = actualRoomId;
+    try { history.replaceState(null, '', `${BASE}/room?roomId=${encodeURIComponent(actualRoomId)}`); } catch {}
+  }
+  engine = new CallEngine({ role: 'host', roomId: actualRoomId });
   applyScreenPrefsToUI(engine.screenPrefs || {});
   renderScreenState(engine.getScreenState ? engine.getScreenState() : {});
   startNetStats();
@@ -724,20 +729,36 @@ function startRoom(room) {
 async function loadRoom() {
   try {
     const q = selectedRoomId ? `?roomId=${encodeURIComponent(selectedRoomId)}` : '';
-    const { res, data } = await api(`/api/host/room${q}`, { method: 'GET' });
+    let { res, data } = await api(`/api/host/room${q}`, { method: 'GET' });
     if (res.status === 401 || data?.error === 'unauthorized') {
       redirectToHost();
       return;
     }
-    if (!res.ok || !data || !data.room) {
+    // stale roomId in URL: fallback to current owner/admin room
+    if (res.ok && !data?.room && selectedRoomId) {
+      ({ res, data } = await api('/api/host/room', { method: 'GET' }));
+    }
+    if (res.status === 401 || data?.error === 'unauthorized') {
+      redirectToHost();
+      return;
+    }
+    if (!res.ok) {
       handleEnded('network', 'Не удалось загрузить данные комнаты.');
       return;
     }
-    const room = data.room;
+    const room = data?.room || null;
+    if (!room) {
+      ended = true;
+      showEnded('Активная комната не найдена', 'Комната не найдена или была удалена. Откройте панель и создайте новую (можно с галкой «Постоянная») — она сохранится после перезагрузки.', {
+        primaryLabel: 'Открыть панель',
+        primaryHref: `${BASE}/host`,
+      });
+      return;
+    }
     if (!room.active) {
       ended = true;
-      showEnded('Активная комната не найдена', 'Создайте новую комнату, чтобы пригласить гостей.', {
-        primaryLabel: 'Создать новую комнату',
+      showEnded('Комната завершена', 'Эта комната сейчас не активна. Откройте её из панели или создайте новую.', {
+        primaryLabel: 'К панели',
         primaryHref: `${BASE}/host`,
       });
       return;
