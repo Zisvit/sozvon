@@ -328,6 +328,9 @@ export class CallEngine {
     if (blocked !== this.audioBlocked) {
       this.audioBlocked = blocked;
       this.emit('audio', { blocked });
+    } else if (blocked) {
+      // keep UI in sync (banner may have been missed)
+      this.emit('audio', { blocked: true });
     }
   }
 

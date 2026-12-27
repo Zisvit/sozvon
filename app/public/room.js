@@ -45,8 +45,11 @@ initMotion();
 const unlockAudioOnce = () => {
   requestNotifyPermission();
   ensureRingContext().catch(() => {});
+  try { engine?.unlockAudio?.(); } catch {}
 };
-document.addEventListener('pointerdown', unlockAudioOnce, { once: true, passive: true });
+document.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+document.addEventListener('keydown', unlockAudioOnce, { passive: true });
+document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
 
 const pill = $('#connPill');
 const connBanner = $('#connBanner');

@@ -848,6 +848,13 @@ chatForm?.addEventListener('submit', async (e) => {
 bindNetworkBanner();
 initMotion();
   initSeasonalDecor();
+
+const unlockAudioOnce = () => {
+  try { engine?.unlockAudio?.(); } catch {}
+};
+document.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+document.addEventListener('keydown', unlockAudioOnce, { passive: true });
+document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
 initChatKey().catch(() => {});
 
 token = parseToken();
