@@ -15,6 +15,7 @@ const els = {
   refreshBtn: $('#refreshBtn'),
   createRoomBtn: $('#createRoomBtn'),
   roomLimitSelect: $('#roomLimitSelect'),
+  publicRoomCard: $('#publicRoomCard'),
   publicCreateRoomBtn: $('#publicCreateRoomBtn'),
   publicRoomLimitSelect: $('#publicRoomLimitSelect'),
   publicRoomEmpty: $('#publicRoomEmpty'),
@@ -41,6 +42,7 @@ function showLogin() {
   if (els.loginView) els.loginView.hidden = false;
   if (els.dashboardView) els.dashboardView.hidden = true;
   if (els.topbarAuthed) els.topbarAuthed.hidden = true;
+  if (els.publicRoomCard) els.publicRoomCard.hidden = false;
   setLoginError('');
 }
 
@@ -48,6 +50,8 @@ function showDashboard() {
   if (els.loginView) els.loginView.hidden = true;
   if (els.dashboardView) els.dashboardView.hidden = false;
   if (els.topbarAuthed) els.topbarAuthed.hidden = false;
+  // Админу не нужен дублирующий блок личной комнаты — у него есть панель управления.
+  if (els.publicRoomCard) els.publicRoomCard.hidden = true;
 }
 
 function shareLink(room) {
