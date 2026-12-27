@@ -2423,6 +2423,10 @@ input[type="range"]:focus-visible {
 .room-item__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .room-item__title { margin: 2px 0 0; font-size: 1.1rem; }
 .room-item__meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+
+.room-item__people { margin-top: 8px; line-height: 1.5; }
+.room-person.is-online { color: var(--ok, #7ddc9a); }
+.room-person.is-offline { opacity: .8; }
 .room-item__id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .8; }
 .room-actions--compact { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .limit-picker { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }

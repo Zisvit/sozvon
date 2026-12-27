@@ -216,6 +216,10 @@ export class RoomManager {
   }
 
   roomSummary(room) {
+    const participants = [
+      { id: 'host', name: 'Zisvit', role: 'host', online: !!room.host.online },
+      ...[...room.participants.values()].map((p) => ({ id: p.id, name: p.name, role: 'guest', online: !!p.client })),
+    ];
     return {
       active: true,
       roomId: room.id,
@@ -228,6 +232,8 @@ export class RoomManager {
       maxParticipants: room.maxParticipants,
       hostOnline: room.host.online,
       persistent: !!room.persistent,
+      ownerId: room.ownerId ? String(room.ownerId).slice(0, 8) : null,
+      participants,
     };
   }
 

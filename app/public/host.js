@@ -78,13 +78,22 @@ function roomCard(room, { admin = false } = {}) {
   const roomId = room?.roomId || room?.id || '';
   const base = (document.documentElement.dataset.base || '').replace(/\/$/, '');
   const openHref = `${base}/room${roomId ? `?roomId=${encodeURIComponent(roomId)}` : ''}`;
+  const owner = room?.ownerId ? String(room.ownerId) : null;
+  const participants = Array.isArray(room?.participants) ? room.participants : [];
   const meta = h('div', { class: 'room-item__meta' },
     h('span', { class: `badge ${hostOnline ? 'badge--ok' : 'badge--warn'}` }, hostOnline ? 'пульт подключён' : 'пульт не открыт'),
     ...(persistent ? [h('span', { class: 'badge badge--ok' }, 'постоянная')] : []),
     h('span', { class: 'muted small' }, `участников: ${total}/${max}`),
     h('span', { class: 'muted small' }, `заявок: ${pending}`),
     h('span', { class: 'muted small room-item__id' }, `id: ${roomId.slice(0, 8)}`),
+    ...(owner ? [h('span', { class: 'muted small' }, `владелец: ${owner}`)] : [h('span', { class: 'muted small' }, 'владелец: админ')]),
   );
+  const people = participants.length
+    ? h('div', { class: 'room-item__people muted small' },
+        'В комнате: ',
+        ...participants.map((p, i) => h('span', { class: `room-person ${p.online ? 'is-online' : 'is-offline'}` }, `${p.name || p.id}${p.role === 'host' ? ' (хост)' : ''}${i < participants.length - 1 ? ', ' : ''}`))
+      )
+    : null;
   const linkRow = h('div', { class: 'copyrow' },
     h('input', { class: 'copyrow__input', type: 'text', readonly: true, value: link, 'aria-label': 'Ссылка для гостей' }),
     h('button', { class: 'btn btn--secondary btn--sm', type: 'button', 'data-action': 'copy', 'data-link': link }, 'Копировать'),
@@ -100,6 +109,7 @@ function roomCard(room, { admin = false } = {}) {
       h('span', { class: `badge ${persistent ? 'badge--live' : (room?.active ? 'badge--live' : 'badge--muted')}` }, persistent ? 'Постоянная' : (room?.active ? 'Активна' : 'Закрыта')),
     ),
     meta,
+    ...(people ? [people] : []),
     linkRow,
     actions,
   );
