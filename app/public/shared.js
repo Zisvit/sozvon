@@ -727,10 +727,10 @@ function initSnowCaps() {
     const radiusR = parseFloat(r.borderTopRightRadius) || radius;
     cap.c.style.borderTopLeftRadius = radius + 'px';
     cap.c.style.borderTopRightRadius = radiusR + 'px';
-    cap.c.style.left = '0px';
-    cap.c.style.width = '100%';
-    const w = Math.max(60, Math.floor(cap.card.clientWidth));
-    const h = 60;
+    cap.c.style.left = '-1px';
+    cap.c.style.width = 'calc(100% + 2px)';
+    const w = Math.max(60, Math.floor(cap.card.clientWidth) + 2);
+    const h = 64;
     if (cap.c.width !== w || cap.c.height !== h) {
       cap.c.width = w; cap.c.height = h;
       // больше снега и более естественный рельеф
@@ -746,21 +746,24 @@ function initSnowCaps() {
     if (!ctx) return;
     ctx.clearRect(0,0,c.width,c.height);
     const base = c.height;
-    const radius = parseFloat(cap.c.style.borderTopLeftRadius) || 0;
-    const edgePad = Math.max(18, Math.min(40, Math.floor(c.width * 0.06), radius + 12));
+    const radius = Math.max(parseFloat(cap.c.style.borderTopLeftRadius) || 0, parseFloat(cap.c.style.borderTopRightRadius) || 0);
+    const edgePad = Math.max(24, Math.min(56, Math.floor(c.width * 0.08), radius + 18));
     // снег лежит на верхней кромке панели: у закруглений чуть приподнят
-    const baseY = base - 5;
+    const baseY = base - 6;
     const pts = [];
     for (let x=0;x<c.width;x++) {
       const t = Math.min(x, c.width - 1 - x);
+      // сильный спад к самому краю, чтобы не было "квадратного" обреза
+      const edgeFade = Math.min(1, t / Math.max(14, edgePad * 0.55));
+      const edgeFadeSmooth = edgeFade * edgeFade * (3 - 2 * edgeFade);
       // подъём у скруглённых углов, чтобы снег "обнимал" радиус
       const cornerZone = Math.max(0, edgePad - t);
-      const cornerLift = cornerZone > 0 ? Math.pow(cornerZone / edgePad, 1.6) * Math.min(10, radius * 0.45 + 4) : 0;
-      const taper = Math.min(1, t / Math.max(12, edgePad * 0.8));
-      const smoothTaper = 0.62 + 0.38 * (taper * taper * (3 - 2 * taper));
-      const pile = Math.max(0, (h[x] || 0) * smoothTaper + cornerLift);
-      const noise = ((cap.n[x]||0)-0.5) * 0.9;
-      pts[x] = baseY - Math.max(0.5, pile + noise);
+      const cornerLift = cornerZone > 0 ? Math.pow(cornerZone / edgePad, 1.8) * Math.min(12, radius * 0.35 + 5) : 0;
+      const taper = Math.min(1, t / Math.max(10, edgePad * 0.9));
+      const smoothTaper = 0.45 + 0.55 * (taper * taper * (3 - 2 * taper));
+      const pile = Math.max(0, ((h[x] || 0) * smoothTaper + cornerLift) * (0.15 + 0.85 * edgeFadeSmooth));
+      const noise = ((cap.n[x]||0)-0.5) * 0.8 * edgeFadeSmooth;
+      pts[x] = baseY - Math.max(0.2, pile + noise);
     }
     // smoothing
     let smooth = pts.slice();
@@ -778,16 +781,19 @@ function initSnowCaps() {
     bodyGrad.addColorStop(1,'rgba(232,242,250,0.0)');
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
+    const rEdge = Math.min(radius, 22, c.width / 6);
     ctx.moveTo(0, base);
-    ctx.lineTo(0, pts[0]);
-    for (let x=1;x<c.width;x++) {
+    // плавный подъём от левого края (скругление)
+    ctx.quadraticCurveTo(0, Math.min(base, pts[0] + 8), Math.min(rEdge, 10), pts[Math.min(c.width-1, Math.floor(rEdge))] || pts[0]);
+    for (let x=Math.min(c.width-1, Math.floor(rEdge))+1;x<c.width-Math.floor(rEdge);x++) {
       const prevX = x-1;
       const midX = (prevX + x) / 2;
       const midY = (pts[prevX] + pts[x]) / 2;
       ctx.quadraticCurveTo(prevX, pts[prevX], midX, midY);
     }
-    ctx.lineTo(c.width - 1, pts[c.width-1]);
-    ctx.lineTo(c.width, base);
+    // плавный спуск к правому краю
+    const rx = Math.max(0, c.width - 1 - Math.floor(rEdge));
+    ctx.quadraticCurveTo(c.width - 1, Math.min(base, pts[c.width-1] + 8), c.width, base);
     ctx.closePath();
     ctx.fill();
 

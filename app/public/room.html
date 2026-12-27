@@ -25,7 +25,6 @@
       <span class="brand__tag">пульт Zisvit</span>
     </a>
     <div class="topbar__actions">
-      <span id="connPill" class="status-pill status-pill--connecting" data-tone="connecting" role="status" aria-live="polite"><span class="status-pill__dot" aria-hidden="true"></span><span class="status-pill__text">Подключение…</span></span>
       <span id="netQuality" class="net-pill" data-quality="waiting" role="status" aria-live="polite" title="Задержка и качество связи"><span class="net-pill__dot" aria-hidden="true"></span><span id="netQualityText" class="net-pill__text">связь: …</span></span>
       <span id="elapsed" class="elapsed" aria-label="Длительность звонка">00:00</span>
       <button id="settingsBtn" class="icon-btn" type="button" aria-label="Настройки" aria-haspopup="dialog" aria-controls="settingsDialog" title="Настройки">
@@ -284,6 +283,17 @@
           </div>
           <div id="bgPreview" class="bg-preview" aria-hidden="true"></div>
           <p class="muted muted--sm">Фон сохраняется на этом устройстве. Можно выбрать картинку или цвет.</p>
+        </div>
+
+        <div class="setting-toggle setting-toggle--stack suggestion-box">
+          <span class="setting-toggle__label">Предложение по сайту</span>
+          <p class="muted muted--sm">Напиши, что добавить или исправить. Я увижу это в админ-панели.</p>
+          <textarea id="suggestionText" class="field__input suggestion-box__input" rows="3" maxlength="1000" placeholder="Например: добавить тёмно-синюю тему..."></textarea>
+          <div class="suggestion-box__row">
+            <input id="suggestionName" class="field__input suggestion-box__name" type="text" maxlength="60" placeholder="Имя (необязательно)">
+            <button id="suggestionSendBtn" class="btn btn--secondary" type="button">Отправить</button>
+          </div>
+          <p id="suggestionStatus" class="muted muted--sm" aria-live="polite"></p>
         </div>
 
         <div class="setting-toggle setting-toggle--stack source-box">

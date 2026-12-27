@@ -20,6 +20,10 @@ const els = {
   publicRoomLimitSelect: $('#publicRoomLimitSelect'),
   publicRoomEmpty: $('#publicRoomEmpty'),
   publicRoomInfo: $('#publicRoomInfo'),
+  suggestionsList: $('#suggestionsList'),
+  suggestionsEmpty: $('#suggestionsEmpty'),
+  refreshSuggestionsBtn: $('#refreshSuggestionsBtn'),
+  clearSuggestionsBtn: $('#clearSuggestionsBtn'),
 };
 
 let rooms = [];
@@ -27,6 +31,7 @@ let myRoom = null;
 let isAdmin = false;
 let loadingRoom = false;
 let chatKeyRaw = '';
+let suggestions = [];
 
 bindNetworkBanner();
 initMotion();
@@ -142,6 +147,42 @@ function renderMyRoom() {
   if (els.publicCreateRoomBtn) { els.publicCreateRoomBtn.disabled = true; els.publicCreateRoomBtn.textContent = 'Комната уже создана'; }
 }
 
+function fmtTs(ts) {
+  try { return new Date(ts).toLocaleString('ru-RU'); } catch { return ''; }
+}
+
+function renderSuggestions() {
+  if (!els.suggestionsList) return;
+  els.suggestionsList.replaceChildren();
+  if (els.suggestionsEmpty) els.suggestionsEmpty.hidden = suggestions.length > 0;
+  for (const item of suggestions) {
+    const delBtn = h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-sug-id': item.id, 'data-sug-action': 'delete' }, 'Удалить');
+    const meta = [item.name ? `Имя: ${item.name}` : null, item.contact ? `Контакт: ${item.contact}` : null, fmtTs(item.at)].filter(Boolean).join(' · ');
+    els.suggestionsList.appendChild(
+      h('article', { class: 'room-row' },
+        h('div', { class: 'room-row__main' },
+          h('div', { class: 'room-row__title' }, item.name || 'Аноним'),
+          h('p', { class: 'muted muted--sm', style: 'white-space:pre-wrap;margin:6px 0 0' }, item.text || ''),
+          h('p', { class: 'muted muted--sm', style: 'margin:6px 0 0' }, meta),
+        ),
+        h('div', { class: 'room-row__actions' }, delBtn),
+      )
+    );
+  }
+}
+
+async function loadSuggestions({ silent = false } = {}) {
+  try {
+    const res = await fetch('/api/host/suggestions', { credentials: 'same-origin' });
+    if (res.status === 401) { suggestions = []; renderSuggestions(); return; }
+    const data = await res.json().catch(() => ({}));
+    suggestions = Array.isArray(data.items) ? data.items : [];
+    renderSuggestions();
+  } catch (e) {
+    if (!silent) toast('Не удалось загрузить предложения', 'error');
+  }
+}
+
 async function loadRooms({ silent = false } = {}) {
   if (loadingRoom) return;
   loadingRoom = true;
@@ -172,7 +213,7 @@ async function loadMe() {
     myRoom = data?.room?.active ? data.room : null;
     if (myRoom) await ensureChatKey();
     renderMyRoom();
-    if (isAdmin) { showDashboard(); await loadRooms({ silent: true }); }
+    if (isAdmin) { showDashboard(); await Promise.all([loadRooms({ silent: true }), loadSuggestions({ silent: true })]); }
     else showLogin();
   } catch {
     showLogin();
@@ -317,6 +358,27 @@ async function handleRoomActionClick(e) {
 }
 
 if (els.roomsList) els.roomsList.addEventListener('click', handleRoomActionClick);
+if (els.refreshSuggestionsBtn) els.refreshSuggestionsBtn.addEventListener('click', () => loadSuggestions());
+if (els.clearSuggestionsBtn) els.clearSuggestionsBtn.addEventListener('click', async () => {
+  if (!confirm('Очистить все предложения?')) return;
+  try {
+    await api('/api/host/suggestions', { method: 'DELETE', body: { clear: true } });
+    suggestions = [];
+    renderSuggestions();
+    toast('Предложения очищены', 'ok');
+  } catch (e) { toast(e?.message || 'Не удалось очистить', 'error'); }
+});
+if (els.suggestionsList) els.suggestionsList.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-sug-action="delete"]');
+  if (!btn) return;
+  const id = btn.getAttribute('data-sug-id');
+  if (!id) return;
+  try {
+    await api('/api/host/suggestions', { method: 'DELETE', body: { id } });
+    suggestions = suggestions.filter((x) => x.id !== id);
+    renderSuggestions();
+  } catch (err) { toast(err?.message || 'Не удалось удалить', 'error'); }
+});
 if (els.publicRoomInfo) els.publicRoomInfo.addEventListener('click', handleRoomActionClick);
 
 async function loadVersion() {

@@ -8,6 +8,7 @@ import { LoginRateLimiter, verifySession, verifyOwner, parseCookies } from './li
 import { RoomManager } from './lib/rooms.js';
 import { Gateway } from './lib/gateway.js';
 import { createHttpHandler } from './lib/http-app.js';
+import { SuggestionsStore } from './lib/suggestions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const staticDir = path.join(__dirname, 'public');
@@ -28,7 +29,9 @@ try {
 const rooms = new RoomManager({ config, logger });
 const limiter = new LoginRateLimiter();
 const createLimiter = new LoginRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, globalMax: 60 });
-const baseHandler = createHttpHandler({ config, rooms, limiter, createLimiter, staticDir, projectRoot: path.resolve(__dirname, '..'), logger });
+const suggestionLimiter = new LoginRateLimiter({ max: 5, windowMs: 10 * 60 * 1000, globalMax: 60 });
+const suggestions = new SuggestionsStore({ config, logger });
+const baseHandler = createHttpHandler({ config, rooms, limiter, createLimiter, suggestionLimiter, suggestions, staticDir, projectRoot: path.resolve(__dirname, '..'), logger });
 const handler = (req, res) => {
   try {
     const u = new URL(req.url || '/', 'http://localhost');

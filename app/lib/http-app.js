@@ -85,7 +85,7 @@ function templatePath(pathname) {
   return pathname;
 }
 
-export function createHttpHandler({ config, rooms, limiter, createLimiter = null, staticDir, projectRoot = null, logger = null }) {
+export function createHttpHandler({ config, rooms, limiter, createLimiter = null, suggestionLimiter = null, suggestions = null, staticDir, projectRoot = null, logger = null }) {
   const base = config.basePath;
   const cookiePath = base || '/';
   const log = (msg) => {
@@ -574,6 +574,68 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
           return;
         }
         sendJson(res, 405, { error: 'method_not_allowed' });
+        return;
+      }
+
+      if (pathname === '/api/suggestions') {
+        if (!suggestions) { sendJson(res, 404, { error: 'not_found' }); return; }
+        if (method === 'POST') {
+          const ip = req.socket.remoteAddress || 'unknown';
+          const limitRes = suggestionLimiter ? suggestionLimiter.check(ip) : { allowed: true };
+          if (limitRes && limitRes.allowed === false) {
+            sendJson(res, 429, { error: 'rate_limited', retryAfter: limitRes.retryAfterSec || limitRes.retryAfter || 60 }, { 'Retry-After': String(limitRes.retryAfterSec || limitRes.retryAfter || 60) });
+            return;
+          }
+          try {
+            const body = await readJsonBody(req, 4096);
+            const text = isObj(body) ? String(body.text || '') : '';
+            const name = isObj(body) ? String(body.name || '') : '';
+            const contact = isObj(body) ? String(body.contact || '') : '';
+            const ua = String(req.headers['user-agent'] || '').slice(0, 180);
+            const item = suggestions.add({ text, name, contact, ua });
+            logger?.info?.(`suggestion added id=${item.id} ip=${ip}`);
+            sendJson(res, 200, { ok: true, id: item.id });
+            return;
+          } catch (err) {
+            if (err?.code === 'INVALID') { sendJson(res, 400, { error: 'invalid_message', message: err.message }); return; }
+            if (err?.status === 413) { sendJson(res, 413, { error: 'too_large' }); return; }
+            sendJson(res, 400, { error: 'bad_request' });
+            return;
+          }
+        }
+        sendJson(res, 405, { error: 'method_not_allowed' }, { Allow: 'POST' });
+        return;
+      }
+
+      if (pathname === '/api/host/suggestions') {
+        if (!suggestions) { sendJson(res, 404, { error: 'not_found' }); return; }
+        const admin = isHost(req);
+        if (method === 'GET') {
+          if (!admin) { sendJson(res, 401, { error: 'unauthorized' }); return; }
+          sendJson(res, 200, { ok: true, items: suggestions.list({ limit: 300 }) });
+          return;
+        }
+        if (method === 'DELETE') {
+          if (!admin) { sendJson(res, 401, { error: 'unauthorized' }); return; }
+          try {
+            const body = await readJsonBody(req, 4096);
+            if (isObj(body) && body.clear === true) {
+              suggestions.clear();
+              sendJson(res, 200, { ok: true, cleared: true });
+              return;
+            }
+            const id = isObj(body) ? String(body.id || '') : '';
+            if (!id) { sendJson(res, 400, { error: 'invalid_message' }); return; }
+            const removed = suggestions.remove(id);
+            sendJson(res, 200, { ok: true, removed });
+            return;
+          } catch (err) {
+            if (err?.status === 413) { sendJson(res, 413, { error: 'too_large' }); return; }
+            sendJson(res, 400, { error: 'bad_request' });
+            return;
+          }
+        }
+        sendJson(res, 405, { error: 'method_not_allowed' }, { Allow: 'GET, DELETE' });
         return;
       }
 

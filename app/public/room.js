@@ -1329,4 +1329,26 @@ chatInput?.addEventListener('keydown', (e) => {
   }
 });
 
+// Suggestion box
+const suggestionText = $('#suggestionText');
+const suggestionName = $('#suggestionName');
+const suggestionSendBtn = $('#suggestionSendBtn');
+const suggestionStatus = $('#suggestionStatus');
+suggestionSendBtn?.addEventListener('click', async () => {
+  const text = String(suggestionText?.value || '').trim();
+  if (text.length < 3) { if (suggestionStatus) suggestionStatus.textContent = 'Напиши чуть подробнее (минимум 3 символа).'; return; }
+  suggestionSendBtn.disabled = true;
+  if (suggestionStatus) suggestionStatus.textContent = 'Отправляю...';
+  try {
+    await api('/api/suggestions', { method: 'POST', body: { text, name: String(suggestionName?.value || '').trim() } });
+    if (suggestionText) suggestionText.value = '';
+    if (suggestionStatus) suggestionStatus.textContent = 'Отправлено. Спасибо!';
+    toast('Предложение отправлено', 'success');
+  } catch (e) {
+    if (suggestionStatus) suggestionStatus.textContent = e?.message || 'Не удалось отправить.';
+  } finally {
+    suggestionSendBtn.disabled = false;
+  }
+});
+
 initChatKey().finally(() => { loadRoom(); });

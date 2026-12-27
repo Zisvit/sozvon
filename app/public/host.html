@@ -135,7 +135,24 @@
             <p class="muted">Пока нет активных комнат.</p>
           </div>
           <div id="roomsList" class="rooms-list" aria-label="Список комнат"></div>
-          <p class="capacity-note capacity-note--inline"><span>Лимит участников задаётся при создании комнаты: 2–50.</span></p>
+        </section>
+
+        <section class="card room-card" aria-labelledby="suggestionsTitle">
+          <div class="room-active__head">
+            <div>
+              <p class="eyebrow">Обратная связь</p>
+              <h2 id="suggestionsTitle">Предложения по сайту</h2>
+            </div>
+            <div class="room-actions room-actions--compact">
+              <button id="refreshSuggestionsBtn" class="btn btn--ghost" type="button">Обновить</button>
+              <button id="clearSuggestionsBtn" class="btn btn--ghost" type="button">Очистить</button>
+            </div>
+          </div>
+          <p class="hint">Сюда приходят предложения, которые пользователи отправляют из настроек.</p>
+          <div id="suggestionsEmpty" class="room-empty room-empty--compact">
+            <p class="muted">Пока предложений нет.</p>
+          </div>
+          <div id="suggestionsList" class="rooms-list" aria-label="Список предложений"></div>
         </section>
       </div>
     </section>
