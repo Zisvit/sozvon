@@ -1135,12 +1135,6 @@ if (snowCapsToggle) {
   snowCapsToggle?.addEventListener('change', () => { setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); toast(snowCapsToggle.checked ? 'Снег на панелях включён (обнови страницу для полного эффекта)' : 'Снег на панелях выключен', 'info'); });
   sync();
 }
-const compactModeToggle = $('#compactModeToggle');
-if (compactModeToggle) {
-  const sync = () => { const on = getCompactMode(); compactModeToggle.checked = on; compactModeToggle.setAttribute('aria-checked', String(on)); };
-  compactModeToggle?.addEventListener('change', () => { setCompactMode(!!compactModeToggle.checked); sync(); });
-  sync();
-}
 const bigTextToggle = $('#bigTextToggle');
 if (bigTextToggle) {
   const sync = () => { const on = getBigText(); bigTextToggle.checked = on; bigTextToggle.setAttribute('aria-checked', String(on)); };

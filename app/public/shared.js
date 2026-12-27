@@ -248,14 +248,10 @@ export function setLiteMode(enabled) {
 
 const PALETTE_KEY = 'sozvon.palette';
 const SNOW_KEY = 'sozvon.snowCaps';
-const COMPACT_KEY = 'sozvon.compact';
 const BIGTEXT_KEY = 'sozvon.bigText';
 export function getSnowCapsEnabled(){ try { return localStorage.getItem(SNOW_KEY) !== '0'; } catch { return true; } }
 export function setSnowCapsEnabled(v){ const on=!!v; try{localStorage.setItem(SNOW_KEY,on?'1':'0');}catch{} applySnowCapsEnabled(on); return on; }
 export function applySnowCapsEnabled(on=getSnowCapsEnabled()){ document.documentElement.dataset.snow = on ? '1' : '0'; return on; }
-export function getCompactMode(){ try { return localStorage.getItem(COMPACT_KEY) === '1'; } catch { return false; } }
-export function setCompactMode(v){ const on=!!v; try{localStorage.setItem(COMPACT_KEY,on?'1':'0');}catch{} applyCompactMode(on); return on; }
-export function applyCompactMode(on=getCompactMode()){ document.documentElement.dataset.compact = on ? '1':'0'; return on; }
 export function getBigText(){ try { return localStorage.getItem(BIGTEXT_KEY) === '1'; } catch { return false; } }
 export function setBigText(v){ const on=!!v; try{localStorage.setItem(BIGTEXT_KEY,on?'1':'0');}catch{} applyBigText(on); return on; }
 export function applyBigText(on=getBigText()){ document.documentElement.dataset.bigtext = on ? '1':'0'; return on; }

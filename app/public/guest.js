@@ -1084,8 +1084,6 @@ function initSettings() {
   if (liteModeToggle) { const sync=()=>{const on=isLiteMode(); liteModeToggle.checked=on; liteModeToggle.setAttribute('aria-checked',String(on));}; sync(); liteModeToggle.addEventListener('change',()=>{const on=setLiteMode(!!liteModeToggle.checked); sync(); toast(on?'Лёгкий режим включён':'Лёгкий режим выключен (эффект декора полностью после перезагрузки)','info'); }); }
   const snowCapsToggle = $('#snowCapsToggle');
   if (snowCapsToggle) { const sync=()=>{const on=getSnowCapsEnabled(); snowCapsToggle.checked=on; snowCapsToggle.setAttribute('aria-checked',String(on));}; sync(); snowCapsToggle.addEventListener('change',()=>{setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); if(!snowCapsToggle.checked){ document.querySelectorAll('.snow-cap').forEach(n=>n.remove()); } else { toast('Снег включён. Для появления шапок перезагрузите страницу (сессия восстановится).','info'); } }); }
-  const compactModeToggle = $('#compactModeToggle');
-  if (compactModeToggle) { const sync=()=>{const on=getCompactMode(); compactModeToggle.checked=on; compactModeToggle.setAttribute('aria-checked',String(on));}; sync(); compactModeToggle.addEventListener('change',()=>{setCompactMode(!!compactModeToggle.checked); sync();}); }
   const bigTextToggle = $('#bigTextToggle');
   if (bigTextToggle) { const sync=()=>{const on=getBigText(); bigTextToggle.checked=on; bigTextToggle.setAttribute('aria-checked',String(on));}; sync(); bigTextToggle.addEventListener('change',()=>{setBigText(!!bigTextToggle.checked); sync();}); }
   const palettePicker = $('#palettePicker');
@@ -1106,25 +1104,30 @@ function initSettings() {
   const bgColorApply = document.getElementById('bgColorApply');
   const bgImageInput = document.getElementById('bgImageInput');
   const bgResetBtn = document.getElementById('bgResetBtn');
+  const BG_PRESETS = {
+    default: { type: 'default', value: '' },
+    aurora: { type: 'gradient', value: 'radial-gradient(900px 500px at 15% 10%, rgba(120,255,214,.18), transparent 60%), radial-gradient(900px 520px at 85% 20%, rgba(120,180,255,.16), transparent 62%), linear-gradient(180deg,#07131a 0%,#04090d 100%)' },
+    sunset: { type: 'gradient', value: 'radial-gradient(900px 520px at 20% 15%, rgba(255,170,120,.20), transparent 60%), radial-gradient(900px 520px at 80% 25%, rgba(255,110,160,.14), transparent 62%), linear-gradient(180deg,#1a0f12 0%,#0a0608 100%)' },
+    space: { type: 'gradient', value: 'radial-gradient(700px 420px at 20% 25%, rgba(120,160,255,.18), transparent 60%), radial-gradient(900px 520px at 75% 70%, rgba(180,120,255,.14), transparent 62%), linear-gradient(180deg,#050814 0%,#020309 100%)' },
+  };
   bgPresets?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-bg]'); if (!btn) return;
-    const v = btn.getAttribute('data-bg');
-    if (v === 'default') setBackground({ mode:'default', value:'' });
-    else setBackground({ mode:'preset', value:v });
+    const preset = BG_PRESETS[btn.getAttribute('data-bg')] || BG_PRESETS.default;
+    setBackground(preset);
     toast('Фон применён', 'ok');
   });
-  bgColorApply?.addEventListener('click', () => { setBackground({ mode:'color', value: bgColorInput?.value || '#0b1020' }); toast('Цвет фона применён', 'ok'); });
+  bgColorApply?.addEventListener('click', () => { setBackground({ type: 'color', value: bgColorInput?.value || '#0b1020' }); toast('Цвет фона применён', 'ok'); });
   bgImageInput?.addEventListener('change', async () => {
     const file = bgImageInput.files && bgImageInput.files[0];
     if (!file) return;
     try {
       const data = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload=()=>resolve(String(r.result||'')); r.onerror=()=>reject(new Error('read')); r.readAsDataURL(file); });
-      setBackground({ mode:'image', value:data });
+      setBackground({ type: 'image', value: data });
       toast('Фон-картинка применён', 'ok');
     } catch { toast('Не удалось загрузить картинку', 'error'); }
     finally { bgImageInput.value=''; }
   });
-  bgResetBtn?.addEventListener('click', () => { setBackground({ mode:'default', value:'' }); toast('Фон сброшен', 'info'); });
+  bgResetBtn?.addEventListener('click', () => { setBackground({ type: 'default', value: '' }); toast('Фон сброшен', 'info'); });
 
   // profile/avatar
   syncGuestProfileUI();
