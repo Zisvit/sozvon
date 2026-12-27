@@ -399,6 +399,7 @@ export class RoomManager {
       muted: room.host.state.muted,
       speaking: room.host.state.speaking,
       screen: !!room.host.state.screen,
+      avatar: typeof room.host.avatar === 'string' ? room.host.avatar : '',
     };
   }
 
@@ -410,6 +411,7 @@ export class RoomManager {
       muted: participant.state.muted,
       speaking: participant.state.speaking,
       screen: !!participant.state.screen,
+      avatar: typeof participant.avatar === 'string' ? participant.avatar : '',
     };
   }
 
@@ -605,10 +607,12 @@ export class RoomManager {
     }
     const requestId = randomId('r_');
     const guestId = randomId('p_');
+    const avatar = typeof msg?.avatar === 'string' && msg.avatar.startsWith('data:image/') && msg.avatar.length <= 120000 ? msg.avatar : '';
     const req = {
       requestId,
       guestId,
       name: name.value,
+      avatar,
       client,
       createdAt: Date.now(),
       timer: null,
@@ -706,6 +710,7 @@ export class RoomManager {
     const participant = {
       id: req.guestId,
       name: req.name,
+      avatar: typeof req.avatar === 'string' ? req.avatar : '',
       client: req.client,
       state: { muted: false, speaking: false, screen: false },
       resumeTokenHash: hashHex(resumeToken),
@@ -976,6 +981,32 @@ export class RoomManager {
       throw new RoomError('FORBIDDEN', 'Недостаточно прав');
     }
     this.broadcastOthers(room, from, { type: 'peer.state', peerId: from, ...state });
+  }
+
+  profileUpdate(client, msg) {
+    const m = this.meta.get(client);
+    const room = this.roomForClient(client);
+    if (!room || !m) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+    const avatar = typeof msg.avatar === 'string' ? msg.avatar : undefined;
+    const name = typeof msg.name === 'string' ? msg.name : undefined;
+    if (m.role === 'host') {
+      if (!this._isHostSocket(room, client)) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      if (avatar !== undefined) room.host.avatar = avatar;
+      if (name) room.host.name = name.trim().slice(0, 40) || 'Хост';
+      this.broadcastRoom(room, { type: 'peer.updated', peer: this.hostPeer(room) });
+      this.sendHostState(room);
+      return;
+    }
+    if (m.role === 'guest') {
+      const p = room.participants.get(m.peerId);
+      if (!p || p.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
+      if (avatar !== undefined) p.avatar = avatar;
+      if (name) p.name = name.trim().slice(0, 40) || p.name;
+      this.broadcastRoom(room, { type: 'peer.updated', peer: this.guestPublic(p) });
+      this.sendHostState(room);
+      return;
+    }
+    throw new RoomError('FORBIDDEN', 'Недостаточно прав');
   }
 
   _chatSender(client) {

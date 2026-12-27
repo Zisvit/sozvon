@@ -279,8 +279,31 @@ export class TileBoard {
     const connecting = peer.conn !== 'connected' && peer.online !== false;
     tile.el.classList.toggle('tile--connecting', connecting);
 
-    tile.avatar.textContent = initials(peer.name);
     tile.avatar.className = `avatar avatar--lg avatar--c${colorIndex(peer.id)}`;
+    const av = typeof peer.avatar === 'string' ? peer.avatar : '';
+    if (av) {
+      tile.avatar.textContent = '';
+      tile.avatar.classList.add('has-avatar');
+      let img = tile.avatar.querySelector('img.avatar__photo');
+      if (!img) {
+        img = document.createElement('img');
+        img.className = 'avatar__photo';
+        img.alt = '';
+        img.draggable = false;
+        img.title = 'Открыть аватар на весь экран';
+        img.addEventListener('click', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          this._toggleFullscreen(img);
+        });
+        tile.avatar.appendChild(img);
+      }
+      if (img.getAttribute('src') !== av) img.setAttribute('src', av);
+    } else {
+      tile.avatar.classList.remove('has-avatar');
+      const img = tile.avatar.querySelector('img.avatar__photo');
+      if (img) img.remove();
+      tile.avatar.textContent = initials(peer.name);
+    }
     tile.nameEl.textContent = peer.name;
 
     const canKick = this.role === 'host' && !peer.isHost && typeof this.onKick === 'function';

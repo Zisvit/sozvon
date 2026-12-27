@@ -1046,7 +1046,7 @@ async function fileToAvatarDataUrl(file) {
   const img = await new Promise((resolve, reject) => {
     const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('img')); i.src = data;
   });
-  const max = 256, quality = 0.9;
+  const max = 256, quality = 0.82;
   const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
   const w = Math.max(1, Math.round((img.width || 1) * scale));
   const h = Math.max(1, Math.round((img.height || 1) * scale));
@@ -1133,7 +1133,7 @@ function initSettings() {
   syncGuestProfileUI();
   document.getElementById('guestProfileSave')?.addEventListener('click', () => {
     const name = String(document.getElementById('guestNameSettings')?.value || '').trim().slice(0, 40);
-    if (name) { try { setProfile({ name }); } catch {} if (nameInput && !nameInput.value) nameInput.value = name; toast('Профиль сохранён', 'ok'); }
+    if (name) { try { setProfile({ name }); } catch {} if (nameInput && !nameInput.value) nameInput.value = name; try { engine?.sendProfile?.(); } catch {} toast('Профиль сохранён', 'ok'); }
     syncGuestProfileUI();
   });
   const avInput = document.getElementById('guestAvatarFileSettings');
@@ -1145,6 +1145,7 @@ function initSettings() {
       const avatar = await fileToAvatarDataUrl(file);
       setProfile({ avatar });
       syncGuestProfileUI();
+      try { engine?.sendProfile?.(); } catch {}
       toast('Аватар сохранён');
     } catch { toast('Не удалось загрузить аватар', 'error'); }
     finally { avInput.value = ''; }
@@ -1152,6 +1153,7 @@ function initSettings() {
   document.getElementById('guestAvatarRemoveSettings')?.addEventListener('click', () => {
     try { setProfile({ avatar: '' }); } catch {}
     syncGuestProfileUI();
+    try { engine?.sendProfile?.(); } catch {}
     toast('Аватар убран', 'info');
   });
 }

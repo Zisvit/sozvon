@@ -72,6 +72,20 @@ export function validateMessage(raw) {
     case 'file.cancel':
       if (!isStr(raw.id, 8, 40) || !/^[A-Za-z0-9_-]+$/.test(raw.id)) return { ok: false, error: 'Некорректный идентификатор файла' };
       return { ok: true, msg: { type: raw.type, id: raw.id } };
+    case 'profile.update': {
+      const avatar = typeof raw.avatar === 'string' ? raw.avatar : '';
+      const name = typeof raw.name === 'string' ? raw.name : '';
+      if (avatar && (!avatar.startsWith('data:image/') || avatar.length > 70000)) {
+        return { ok: false, error: 'Некорректный аватар (слишком большой)' };
+      }
+      if (name && !isStr(name, 1, 200)) return { ok: false, error: 'Некорректное имя' };
+      if (!avatar && !name) return { ok: false, error: 'Пустой профиль' };
+      const msg = { type: raw.type };
+      if (avatar) msg.avatar = avatar;
+      if (name) msg.name = name.trim().slice(0, 40);
+      if (raw.avatar === '') msg.avatar = '';
+      return { ok: true, msg };
+    }
     case 'guest.join':
       if (!isStr(raw.name, 1, 200)) {
         return { ok: false, error: 'Некорректные данные входа' };
@@ -90,7 +104,8 @@ export function validateMessage(raw) {
       if (roomId.length > 0 && (roomId.length < 6 || roomId.length > 80)) {
         return { ok: false, error: 'Некорректные данные входа' };
       }
-      return { ok: true, msg: { type: raw.type, token, roomId, name: raw.name } };
+      const avatar = typeof raw.avatar === 'string' && raw.avatar.startsWith('data:image/') && raw.avatar.length <= 70000 ? raw.avatar : '';
+      return { ok: true, msg: { type: raw.type, token, roomId, name: raw.name, avatar } };
     case 'guest.resume':
       if (!isStr(raw.resumeToken, 16, 200)) return { ok: false, error: 'Некорректный токен возобновления' };
       return { ok: true, msg: { type: raw.type, resumeToken: raw.resumeToken } };
@@ -250,6 +265,9 @@ export class Gateway {
         break;
       case 'state.update':
         this.rooms.stateUpdate(client, msg);
+        break;
+      case 'profile.update':
+        this.rooms.profileUpdate(client, msg);
         break;
       case 'chat.send':
         this.rooms.chat(client, msg);

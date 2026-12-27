@@ -1,4 +1,4 @@
-import { clamp, loadNoisePref, saveNoisePref, wsUrl } from './shared.js';
+import { clamp, loadNoisePref, saveNoisePref, wsUrl, getAvatar, getProfile } from './shared.js';
 import { SfuMedia } from './sfu-media.js';
 
 const DECLINE_TEXT = {
@@ -486,6 +486,23 @@ export class CallEngine {
     try { const k = this._resumeStoreKey(); if (k) sessionStorage.removeItem(k); } catch {}
   }
 
+  _selfAvatar() {
+    try { return (getAvatar() || '').trim(); } catch { return ''; }
+  }
+  _selfName() {
+    try { return (getProfile().name || '').trim(); } catch { return ''; }
+  }
+  sendProfile() {
+    const avatar = this._selfAvatar();
+    const name = this._selfName();
+    if (!avatar && !name) return;
+    const msg = { type: 'profile.update' };
+    if (avatar) msg.avatar = avatar;
+    else msg.avatar = '';
+    if (name) msg.name = name;
+    this.send(msg);
+  }
+
   onSocketOpen() {
     if (this.role === 'host') {
       this.awaitingAttach = true;
@@ -501,7 +518,10 @@ export class CallEngine {
         this.resuming = true;
         this.send({ type: 'guest.resume', resumeToken: rt });
       } else {
-        this.send({ type: 'guest.join', token: this.token, roomId: this.roomId || '', name: this.guestName });
+        const avatar = this._selfAvatar();
+        const msg = { type: 'guest.join', token: this.token, roomId: this.roomId || '', name: this.guestName };
+        if (avatar) msg.avatar = avatar;
+        this.send(msg);
       }
     } else if (this.phase === 'inCall') {
       const rt = this.resumeToken || this._loadResumeToken();
@@ -512,7 +532,10 @@ export class CallEngine {
       } else {
         // no resume token left — fallback to fresh join
         this.phase = 'pending';
-        this.send({ type: 'guest.join', token: this.token, roomId: this.roomId || '', name: this.guestName });
+        const avatar = this._selfAvatar();
+        const msg = { type: 'guest.join', token: this.token, roomId: this.roomId || '', name: this.guestName };
+        if (avatar) msg.avatar = avatar;
+        this.send(msg);
       }
     }
   }
@@ -712,6 +735,10 @@ export class CallEngine {
     }
     if (msg.type === 'peer.state') {
       this.handlePeerState(msg);
+      return;
+    }
+    if (msg.type === 'peer.updated') {
+      this.handlePeerUpdated(msg.peer);
       return;
     }
     if (msg.type === 'room.closed') {
@@ -933,6 +960,7 @@ export class CallEngine {
       if (!seen.has(id)) this.removePeer(id);
     }
     if (firstAttach) this.sendState();
+    this.sendProfile();
     this.emitPeers();
     this.emitHostState();
   }
@@ -1012,6 +1040,7 @@ export class CallEngine {
     }
     this.emitPeers();
     this.sendState();
+    this.sendProfile();
     this.emit('accepted', { resumed: !!msg.resumed, selfId: this.self.id, history: Array.isArray(msg.history) ? msg.history : [] });
     if (!this.micAutoTried) {
       this.micAutoTried = true;
@@ -1080,6 +1109,7 @@ export class CallEngine {
     const peer = {
       id: info.id,
       name: info.name || 'Участник',
+      avatar: typeof info.avatar === 'string' ? info.avatar : '',
       isHost: !!info.isHost,
       muted: !!info.muted,
       speaking: !!info.speaking,
@@ -1104,10 +1134,27 @@ export class CallEngine {
 
   updatePeerFields(peer, info) {
     if (info.name) peer.name = info.name;
+    if (typeof info.avatar === 'string') peer.avatar = info.avatar;
     if (typeof info.isHost === 'boolean') peer.isHost = info.isHost;
     if (typeof info.muted === 'boolean') peer.muted = info.muted;
     if (typeof info.speaking === 'boolean') peer.speaking = info.speaking;
     if (typeof info.screen === 'boolean') peer.screen = info.screen;
+  }
+
+  handlePeerUpdated(peerInfo) {
+    if (!peerInfo || !peerInfo.id || peerInfo.id === this.self.id) return;
+    const peer = this.peers.get(peerInfo.id);
+    if (!peer) {
+      // host might arrive as update in rare cases
+      if (peerInfo.id === 'host') {
+        const h = this.addPeer(peerInfo);
+        this.emitPeers();
+        return;
+      }
+      return;
+    }
+    this.updatePeerFields(peer, peerInfo);
+    this.emitPeers();
   }
 
   removePeer(peerId) {

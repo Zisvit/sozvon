@@ -3755,3 +3755,34 @@ html[data-compact="1"] .stage { gap: 8px; }
 /* Suggestions (admin) */
 .suggestion-text{white-space:pre-wrap;margin:6px 0 0;}
 .suggestion-meta{margin:6px 0 0;}
+
+/* ===== Seasonal UI ===== */
+.snowflake--spring{ color: rgba(255,183,213,.92) !important; text-shadow:0 0 10px rgba(255,160,200,.35) !important; }
+.snowflake--summer{ color: rgba(140,225,150,.9) !important; text-shadow:0 0 10px rgba(120,200,120,.22) !important; }
+.snowflake--autumn{ color: rgba(255,176,92,.92) !important; text-shadow:0 0 10px rgba(255,140,70,.25) !important; }
+.snowflake--winter{ color: rgba(255,255,255,.82) !important; }
+
+/* Subtle seasonal atmosphere */
+html[data-season="spring"] body{
+  --season-a: rgba(255,170,210,.08);
+  --season-b: rgba(255,210,230,.05);
+}
+html[data-season="summer"] body{
+  --season-a: rgba(120,220,140,.07);
+  --season-b: rgba(180,255,190,.04);
+}
+html[data-season="autumn"] body{
+  --season-a: rgba(255,160,90,.08);
+  --season-b: rgba(255,210,120,.04);
+}
+html[data-season="winter"] body{
+  --season-a: rgba(180,220,255,.06);
+  --season-b: rgba(255,255,255,.03);
+}
+html[data-season="spring"] .bg-scene__aurora,
+html[data-season="summer"] .bg-scene__aurora,
+html[data-season="autumn"] .bg-scene__aurora{
+  filter: saturate(1.15);
+}
+html[data-season="spring"] .garland__wire{ filter: drop-shadow(0 0 6px rgba(255,170,210,.15)); }
+html[data-season="autumn"] .garland__wire{ filter: drop-shadow(0 0 6px rgba(255,170,90,.15)); }

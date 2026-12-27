@@ -1260,7 +1260,7 @@ async function fileToDataUrl(file, max = 256, quality = 0.9) {
 }
 
 async function fileToAvatarDataUrl(file) {
-  return fileToDataUrl(file, 256, 0.9);
+  return fileToDataUrl(file, 256, 0.82);
 }
 
 avatarInput?.addEventListener('change', async () => {
@@ -1271,6 +1271,7 @@ avatarInput?.addEventListener('change', async () => {
     setProfile({ avatar });
     syncProfileUI();
     try { tiles?.render?.(); } catch {}
+    try { engine.sendProfile?.(); } catch {}
     toast('Аватар сохранён');
   } catch {
     toast('Не удалось загрузить аватар', 'error');
@@ -1282,6 +1283,7 @@ avatarRemoveBtn?.addEventListener('click', () => {
   setProfile({ avatar: '' });
   syncProfileUI();
   try { tiles?.render?.(); } catch {}
+  try { engine.sendProfile?.(); } catch {}
   toast('Аватар убран');
 });
 profileSaveBtn?.addEventListener('click', () => {

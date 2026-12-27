@@ -249,6 +249,19 @@ export function setLiteMode(enabled) {
 const PALETTE_KEY = 'sozvon.palette';
 const SNOW_KEY = 'sozvon.snowCaps';
 const BIGTEXT_KEY = 'sozvon.bigText';
+export function getSeason(date = new Date()) {
+  const m = date.getMonth(); // 0=Jan
+  if (m >= 2 && m <= 4) return 'spring';
+  if (m >= 5 && m <= 7) return 'summer';
+  if (m >= 8 && m <= 10) return 'autumn';
+  return 'winter';
+}
+export function applySeason(season = getSeason()) {
+  const s = ['spring','summer','autumn','winter'].includes(season) ? season : 'winter';
+  document.documentElement.dataset.season = s;
+  return s;
+}
+try { applySeason(); } catch {}
 export function getSnowCapsEnabled(){ try { return localStorage.getItem(SNOW_KEY) !== '0'; } catch { return true; } }
 export function setSnowCapsEnabled(v){ const on=!!v; try{localStorage.setItem(SNOW_KEY,on?'1':'0');}catch{} applySnowCapsEnabled(on); return on; }
 export function applySnowCapsEnabled(on=getSnowCapsEnabled()){ document.documentElement.dataset.snow = on ? '1' : '0'; return on; }
@@ -692,30 +705,38 @@ export function initSeasonalDecor() {
   });
 
   const snow = scene.querySelector('#bgSnow');
-  const flakes = window.innerWidth < 700 ? 55 : 100;
+  const season = applySeason();
+  const flakes = window.innerWidth < 700 ? 45 : 90;
+  const glyphs = {
+    winter: ['❄', '✦', '•', '❅'],
+    spring: ['❀', '✿', '🌸', '·'],
+    summer: ['🍃', '☘', '❁', '·'],
+    autumn: ['🍂', '🍁', '🍃', '·'],
+  }[season] || ['❄'];
   for (let i = 0; i < flakes; i++) {
     const f = document.createElement('span');
-    f.className = 'snowflake';
-    f.textContent = i % 4 === 0 ? '❄' : (i % 3 === 0 ? '✦' : '•');
-    const size = 5 + Math.random() * 12;
+    f.className = `snowflake snowflake--${season}`;
+    f.textContent = glyphs[i % glyphs.length];
+    const size = season === 'winter' ? (5 + Math.random() * 12) : (8 + Math.random() * 10);
     const left = Math.random() * 100;
-    const dur = 8 + Math.random() * 14;
+    const dur = season === 'summer' ? (10 + Math.random() * 14) : (8 + Math.random() * 14);
     const delay = Math.random() * 14;
-    const drift = (Math.random() * 60 - 30).toFixed(0) + 'px';
+    const drift = (Math.random() * 80 - 40).toFixed(0) + 'px';
     f.style.left = left + 'vw';
     f.style.fontSize = size.toFixed(0) + 'px';
     f.style.animationDuration = dur.toFixed(2) + 's';
     f.style.animationDelay = (-delay).toFixed(2) + 's';
     f.style.setProperty('--snow-drift', drift);
-    f.style.setProperty('--snow-o', (0.28 + Math.random() * 0.6).toFixed(2));
+    f.style.setProperty('--snow-o', (0.32 + Math.random() * 0.55).toFixed(2));
     if (reduce) { f.style.animation = 'none'; f.style.top = (Math.random()*100)+'vh'; f.style.opacity = '0.25'; }
     snow.appendChild(f);
   }
-  initSnowCaps();
+  initSnowCaps(season);
 }
 
-function initSnowCaps() {
+function initSnowCaps(season = (document.documentElement.dataset.season || getSeason())) {
   if (isLiteMode()) return;
+  if (season !== 'winter') return; // snow caps only in winter; other seasons use seasonal particles
   try { if (localStorage.getItem('sozvon.snowCaps') === '0') return; } catch {}
   // snow on main panels (stage + chat), not on settings/entry/buttons
   const cards = Array.from(document.querySelectorAll('.stage, .chat-card'));
