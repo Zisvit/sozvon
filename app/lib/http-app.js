@@ -187,7 +187,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
     return assetVer;
   }
 
-  async function serveHtml(res, filename) {
+  async function serveHtml(res, filename, method = 'GET') {
     const file = path.join(staticDir, filename);
     let data = await fs.readFile(file, 'utf8');
     const ver = await getAssetVer();
@@ -199,7 +199,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
       'Cache-Control': 'no-store',
       'Content-Length': buf.length,
     });
-    res.end(buf);
+    res.end(method === 'HEAD' ? undefined : buf);
   }
 
   async function serveStatic(res, pathname) {
@@ -367,14 +367,14 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
       if (isMaintenanceOn() && pathname !== '/healthz') {
         const allowDuringMaintenance = new Set(['/maintenance.css', '/icons/logo.svg', '/cigarette.png', '/manifest.webmanifest']);
         if (allowDuringMaintenance.has(pathname) && (method === 'GET' || method === 'HEAD')) {
-          const served = await serveStatic(res, pathname);
+          const served = await serveStatic(res, pathname, method);
           if (served) return;
         }
         await serveMaintenance(res, method);
         return;
       }
 
-      if (pathname === '/' && method === 'GET') {
+      if (pathname === '/' && (method === 'GET' || method === 'HEAD')) {
         redirect(res, `${base}/host`);
         return;
       }
@@ -390,20 +390,20 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         return;
       }
 
-      if (pathname === '/host' && method === 'GET') {
-        await serveHtml(res, 'host.html');
+      if (pathname === '/host' && (method === 'GET' || method === 'HEAD')) {
+        await serveHtml(res, 'host.html', method);
         return;
       }
 
-      if (pathname === '/join' && method === 'GET') {
-        await serveHtml(res, 'guest.html');
+      if (pathname === '/join' && (method === 'GET' || method === 'HEAD')) {
+        await serveHtml(res, 'guest.html', method);
         return;
       }
 
-      if (pathname === '/room' && method === 'GET') {
+      if (pathname === '/room' && (method === 'GET' || method === 'HEAD')) {
         const roomId = parsed.searchParams.get('roomId');
         if (isHost(req)) {
-          await serveHtml(res, 'room.html');
+          await serveHtml(res, 'room.html', method);
           return;
         }
         const owner = getOwner(req);
@@ -414,7 +414,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
               redirect(res, `${base}/room?roomId=${encodeURIComponent(ownRoom.id)}`);
               return;
             }
-            await serveHtml(res, 'room.html');
+            await serveHtml(res, 'room.html', method);
             return;
           }
         }
@@ -422,8 +422,8 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         return;
       }
 
-      if (/^\/j\/[A-Za-z0-9_-]{16,200}$/.test(pathname) && method === 'GET') {
-        await serveHtml(res, 'guest.html');
+      if (/^\/j\/[A-Za-z0-9_-]{16,200}$/.test(pathname) && (method === 'GET' || method === 'HEAD')) {
+        await serveHtml(res, 'guest.html', method);
         return;
       }
 
@@ -735,7 +735,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
       }
 
       if (method === 'GET' || method === 'HEAD') {
-        const served = await serveStatic(res, pathname);
+        const served = await serveStatic(res, pathname, method);
         if (served) return;
       }
 
