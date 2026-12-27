@@ -1156,6 +1156,9 @@ export class CallEngine {
       }
     };
     playNow();
+    // Автоповтор: новый трек мог прийти без жеста пользователя (autoplay policy).
+    setTimeout(() => { if (!this.stopped) playNow(); }, 600);
+    setTimeout(() => { if (!this.stopped) playNow(); }, 1800);
   }
 
   attachRemoteAudio(peer, stream, track = null) {
