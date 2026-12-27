@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REMOTE="${REMOTE:-serv}"
-RDIR="${RDIR:-~/Projects/sozvon}"
+RDIR="${RDIR:-/home/serv/Projects/sozvon}"
 APP_COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)"
 echo "[deploy] commit=$APP_COMMIT remote=$REMOTE:$RDIR"
 rsync -az --exclude node_modules --exclude .env --exclude .git "$ROOT/" "$REMOTE:$RDIR/"
