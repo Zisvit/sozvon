@@ -3536,3 +3536,48 @@ html[data-lite="1"] .topbar::after{
 @media (max-width:560px){
   .suggestion-form__row{flex-direction:column}
 }
+
+/* Palette affects main panels */
+.card, .panel, .stage, .sidebar, .modal, .topbar, .auth-card, .join-card, .waiting-card, .room-card {
+  background-color: color-mix(in srgb, var(--surface) 88%, rgba(10,10,10,0.65));
+  border-color: var(--line);
+}
+.topbar { background-color: color-mix(in srgb, var(--bg-2) 82%, rgba(10,10,10,0.5)); }
+body { background: radial-gradient(1200px 700px at 20% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%), linear-gradient(180deg, var(--bg), var(--bg-2)); }
+
+/* mobile polish */
+@media (max-width: 720px) {
+  .topbar { padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+  .topbar__actions { margin-left: auto; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .brand__name { font-size: 16px; }
+  .room-shell, .guest-shell, .host-shell { padding: 10px; gap: 10px; }
+  .card { padding: 14px; border-radius: 16px; }
+  .card__head { gap: 8px; flex-wrap: wrap; }
+  .controls { gap: 8px; }
+  .net-metrics { gap: 6px; flex-wrap: wrap; }
+  .net-metric { min-width: 56px; padding: 6px 8px; }
+  .chat-log { max-height: 38vh; }
+  .modal__body { padding: 14px; }
+  .modal { width: min(100vw - 16px, 680px); max-height: calc(100dvh - 16px); }
+  .copyrow { flex-direction: column; align-items: stretch; }
+  .copyrow__input { width: 100%; }
+  .room-actions { flex-wrap: wrap; }
+  .room-actions .btn { flex: 1 1 auto; }
+}
+@media (max-width: 420px) {
+  .net-metric__v { font-size: 12px; }
+  .btn { min-height: 42px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .tile { min-height: 120px; }
+}
+
+/* Palette affects main panels (override) */
+.card, .panel, .stage, .sidebar, .modal__body, .auth-card, .join-card, .waiting-card, .room-card, .chat-card, .controls-card {
+  background: color-mix(in srgb, var(--surface, #141414) 92%, color-mix(in srgb, var(--accent) 8%, transparent));
+}
+.topbar {
+  background: color-mix(in srgb, var(--bg-2, #111) 84%, color-mix(in srgb, var(--accent) 10%, transparent));
+}
+.btn--primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, white 8%), var(--accent-strong, var(--accent)));
+}

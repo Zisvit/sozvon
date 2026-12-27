@@ -87,6 +87,7 @@ function roomCard(room, { admin = false } = {}) {
   const pending = Number(room?.pending) || 0;
   const hostOnline = !!room?.hostOnline;
   const persistent = !!room?.persistent;
+  const isOpen = !!room?.open;
   const roomId = room?.roomId || room?.id || '';
   const base = (document.documentElement.dataset.base || '').replace(/\/$/, '');
   const openHref = `${base}/room${roomId ? `?roomId=${encodeURIComponent(roomId)}` : ''}`;
@@ -95,6 +96,7 @@ function roomCard(room, { admin = false } = {}) {
   const meta = h('div', { class: 'room-item__meta' },
     h('span', { class: `badge ${hostOnline ? 'badge--ok' : 'badge--warn'}` }, hostOnline ? 'пульт подключён' : 'пульт не открыт'),
     ...(persistent ? [h('span', { class: 'badge badge--ok' }, 'постоянная')] : []),
+    ...(isOpen ? [h('span', { class: 'badge badge--ok' }, 'открытая')] : []),
     h('span', { class: 'muted small' }, `участников: ${total}/${max}`),
     h('span', { class: 'muted small' }, `заявок: ${pending}`),
     h('span', { class: 'muted small room-item__id' }, `id: ${roomId.slice(0, 8)}`),
@@ -112,6 +114,7 @@ function roomCard(room, { admin = false } = {}) {
   );
   const actions = h('div', { class: 'room-actions room-actions--compact' },
     h('a', { class: 'btn btn--primary btn--sm', href: openHref }, admin ? 'Открыть комнату' : 'Открыть пульт'),
+    h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'toggle-open', 'data-room-id': roomId, 'data-open': isOpen ? '1' : '0' }, isOpen ? 'Сделать закрытой' : 'Сделать открытой'),
     h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'end', 'data-room-id': roomId, 'data-scope': admin ? 'admin' : 'mine', 'data-persistent': persistent ? '1' : '0' }, 'Завершить звонок'),
     h('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'data-action': 'delete', 'data-room-id': roomId, 'data-scope': admin ? 'admin' : 'mine' }, 'Удалить комнату'),
   );
@@ -268,8 +271,8 @@ if (els.logoutBtn) {
   });
 }
 
-async function createRoom({ maxParticipants, admin = false, persistent = false }) {
-  const { res, data } = await api('/api/rooms', { method: 'POST', body: { maxParticipants, persistent: !!persistent } });
+async function createRoom({ maxParticipants, admin = false, persistent = false, open = false }) {
+  const { res, data } = await api('/api/rooms', { method: 'POST', body: { maxParticipants, persistent: !!persistent, open: !!open } });
   if (res.status === 201 && data?.room) {
     await ensureChatKey();
     if (admin) { toast('Комната создана', 'ok'); await loadRooms({ silent: true }); }
@@ -292,7 +295,7 @@ async function createRoom({ maxParticipants, admin = false, persistent = false }
 if (els.createRoomBtn) {
   els.createRoomBtn.addEventListener('click', async () => {
     els.createRoomBtn.disabled = true; els.createRoomBtn.setAttribute('aria-busy', 'true');
-    try { await createRoom({ maxParticipants: Number(els.roomLimitSelect?.value || 4), admin: true, persistent: !!document.getElementById('roomPersistent')?.checked }); }
+    try { await createRoom({ maxParticipants: Number(els.roomLimitSelect?.value || 4), admin: true, persistent: !!document.getElementById('roomPersistent')?.checked, open: !!document.getElementById('roomOpen')?.checked }); }
     catch { toast('Нет связи с сервером. Попробуйте ещё раз.', 'error'); }
     finally { els.createRoomBtn.disabled = false; els.createRoomBtn.removeAttribute('aria-busy'); }
   });
@@ -323,6 +326,24 @@ async function handleRoomActionClick(e) {
     const copied = await copyText(link);
     if (copied) { toast('Ссылка скопирована', 'ok'); announce('Ссылка скопирована'); }
     else toast('Не удалось скопировать', 'error');
+    return;
+  }
+  if (action === 'toggle-open') {
+    const roomId = btn.dataset.roomId || '';
+    if (!roomId) return;
+    const nextOpen = btn.dataset.open !== '1';
+    btn.disabled = true;
+    try {
+      const { res, data } = await api('/api/host/room/open', { method: 'POST', body: { roomId, open: nextOpen } });
+      if (res.ok && data?.room) {
+        toast(nextOpen ? 'Комната теперь открытая' : 'Комната теперь закрытая', 'ok');
+        await loadRooms({ silent: true });
+        await loadMe({ silent: true });
+      } else {
+        toast('Не удалось изменить статус комнаты', 'error');
+      }
+    } catch { toast('Нет связи с сервером', 'error'); }
+    finally { btn.disabled = false; }
     return;
   }
   if (action === 'end') {

@@ -24,8 +24,13 @@
       <span class="brand__name">Курилка</span>
       <span class="brand__tag">гость</span>
     </a>
-    <div id="callTopbar" class="topbar__actions" hidden>
-      <span id="netQuality" class="net-pill" data-quality="waiting" role="status" aria-live="polite" title="Задержка и качество связи"><span class="net-pill__dot" aria-hidden="true"></span><span id="netQualityText" class="net-pill__text">связь: …</span></span>
+    <div class="topbar__actions">
+      <span id="callTopbar" style="display:contents" hidden>
+        <span id="netQuality" class="net-pill" data-quality="waiting" role="status" aria-live="polite" title="Задержка и качество связи"><span class="net-pill__dot" aria-hidden="true"></span><span id="netQualityText" class="net-pill__text">связь: …</span></span>
+      </span>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Настройки" title="Настройки">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.08l-.13-.08a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.08.13a2 2 0 0 1 .08 2.1l-.09.15a2 2 0 0 1-1.74 1H4a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.08 2.1l-.08.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.08a2 2 0 0 1 2.1-.08l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.08l.13.08a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.08-.13a2 2 0 0 1-.08-2.1l.09-.15a2 2 0 0 1 1.74-1H20a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .08-2.1l.08-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.08a2 2 0 0 1-2.1.08l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
     </div>
   </header>
 
@@ -50,6 +55,10 @@
         <p id="joinError" class="form-error" role="alert" hidden></p>
         <button id="joinSubmit" class="btn btn--primary btn--block btn--lg" type="submit">Попросить доступ</button>
       </form>
+      <div id="openRoomsBlock" class="open-rooms" hidden>
+        <p class="muted muted--sm" style="margin:10px 0 6px">Или войдите в открытую комнату:</p>
+        <div id="openRoomsList" class="open-rooms__list"></div>
+      </div>
       <p class="hint"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg> Микрофон запросим только после того, как Zisvit вас впустит.</p>
     </section>
 
@@ -186,6 +195,14 @@
             <p id="screenError" class="form-error" role="alert" hidden></p>
           </div>
 
+          <div id="netMetrics" class="net-metrics" aria-label="Метрики связи">
+            <span class="net-metric"><span class="net-metric__k">PING</span><span id="mRtt" class="net-metric__v">0 ms</span></span>
+            <span class="net-metric"><span class="net-metric__k">JIT</span><span id="mJit" class="net-metric__v">0 ms</span></span>
+            <span class="net-metric"><span class="net-metric__k">LOSS</span><span id="mLoss" class="net-metric__v">0%</span></span>
+            <span class="net-metric"><span class="net-metric__k">IN</span><span id="mIn" class="net-metric__v">0 kbps</span></span>
+            <span class="net-metric"><span class="net-metric__k">OUT</span><span id="mOut" class="net-metric__v">0 kbps</span></span>
+          </div>
+
           <label class="switch-row" for="noiseToggle">
             <span class="switch-row__text">
               <strong>Шумоподавление</strong>
@@ -228,6 +245,34 @@
 
   <footer class="muted small site-footer">Курилка <span id="appVersion"></span></footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="settingsDialog" class="modal modal--compact" aria-labelledby="settingsDialogTitle">
+    <div class="modal__body">
+      <div class="modal__head">
+        <h2 id="settingsDialogTitle">Настройки</h2>
+        <button id="settingsCloseBtn" class="icon-btn" type="button" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="settings-list">
+        <div class="setting-toggle setting-toggle--stack">
+          <span class="setting-toggle__label">Палитра интерфейса</span>
+          <div class="palette-picker" id="palettePicker">
+            <button type="button" class="palette-swatch" data-palette="graphite" title="Графит" aria-label="Графит"></button>
+            <button type="button" class="palette-swatch" data-palette="amber" title="Янтарь" aria-label="Янтарь"></button>
+            <button type="button" class="palette-swatch" data-palette="ocean" title="Океан" aria-label="Океан"></button>
+            <button type="button" class="palette-swatch" data-palette="forest" title="Лес" aria-label="Лес"></button>
+            <button type="button" class="palette-swatch" data-palette="rose" title="Роза" aria-label="Роза"></button>
+            <button type="button" class="palette-swatch" data-palette="custom" title="Свой цвет" aria-label="Свой цвет" style="background:conic-gradient(#f44,#fd0,#4f4,#4df,#44f,#f4f,#f44)"></button>
+            <label class="muted muted--sm" style="display:inline-flex;align-items:center;gap:8px;margin-left:4px">RGB <input id="paletteColor" type="color" value="#bdbdbd" style="width:42px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent"></label>
+          </div>
+        </div>
+        <label class="setting-toggle"><span class="setting-toggle__label">Лёгкий режим</span><input id="liteModeToggle" class="setting-toggle__input" type="checkbox"></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Снег на панелях</span><input id="snowCapsToggle" class="setting-toggle__input" type="checkbox"></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Компактный режим</span><input id="compactModeToggle" class="setting-toggle__input" type="checkbox"></label>
+        <label class="setting-toggle"><span class="setting-toggle__label">Крупный текст</span><input id="bigTextToggle" class="setting-toggle__input" type="checkbox"></label>
+      </div>
+    </div>
+  </dialog>
   <script src="{{BASE}}/livekit-client.js?v={{VER}}"></script>
   <script type="module" src="{{BASE}}/guest.js?v={{VER}}"></script>
   <div id="screenPreviewFloat" class="screen-preview-float" hidden>

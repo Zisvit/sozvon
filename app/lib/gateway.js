@@ -79,11 +79,18 @@ export function validateMessage(raw) {
       if (raw.token != null && typeof raw.token !== 'string') {
         return { ok: false, error: 'Некорректные данные входа' };
       }
+      if (raw.roomId != null && typeof raw.roomId !== 'string') {
+        return { ok: false, error: 'Некорректные данные входа' };
+      }
       const token = typeof raw.token === 'string' ? raw.token : '';
       if (token.length > 0 && (token.length < 16 || token.length > 200)) {
         return { ok: false, error: 'Некорректные данные входа' };
       }
-      return { ok: true, msg: { type: raw.type, token, name: raw.name } };
+      const roomId = typeof raw.roomId === 'string' ? raw.roomId : '';
+      if (roomId.length > 0 && (roomId.length < 6 || roomId.length > 80)) {
+        return { ok: false, error: 'Некорректные данные входа' };
+      }
+      return { ok: true, msg: { type: raw.type, token, roomId, name: raw.name } };
     case 'guest.resume':
       if (!isStr(raw.resumeToken, 16, 200)) return { ok: false, error: 'Некорректный токен возобновления' };
       return { ok: true, msg: { type: raw.type, resumeToken: raw.resumeToken } };

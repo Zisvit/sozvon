@@ -22,6 +22,8 @@ import {
   setStatus,
   toast,
   api,
+  isLiteMode, setLiteMode, getSnowCapsEnabled, setSnowCapsEnabled, getCompactMode, setCompactMode, getBigText, setBigText,
+  getPalette, setPalette, getCustomAccent, setCustomAccent,
 } from './shared.js';
 import { CallEngine } from './call-engine.js';
 import { FileShare } from './file-share.js';
@@ -193,6 +195,7 @@ function renderScreenState(st = {}) {
 }
 
 let token = null;
+let openRoomId = '';
 let engine = null;
 const chatTyping = bindTyping({ getEngine: () => engine, chatInput, chatForm });
 const qualityWatchdog = createQualityWatchdog({ getEngine: () => engine, toastFn: toast });
@@ -227,6 +230,12 @@ function renderNetQuality(stats) {
   if (typeof stats?.inKbps === 'number') parts.push(`Вход: ${Math.round(stats.inKbps)} kbps`);
   if (typeof stats?.outKbps === 'number') parts.push(`Выход: ${Math.round(stats.outKbps)} kbps`);
   pill.title = parts.join(' · ');
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  set('mRtt', hasRtt ? `${rttMs} ms` : '—');
+  set('mJit', typeof stats?.jitterMs === 'number' ? `${Math.round(stats.jitterMs)} ms` : '—');
+  set('mLoss', typeof stats?.lossPct === 'number' ? `${stats.lossPct}%` : '—');
+  set('mIn', typeof stats?.inKbps === 'number' ? `${Math.round(stats.inKbps)} kbps` : '—');
+  set('mOut', typeof stats?.outKbps === 'number' ? `${Math.round(stats.outKbps)} kbps` : '—');
 }
 async function pollNetQuality() {
   if (!engine || typeof engine.getNetworkStats !== 'function') return;
@@ -353,6 +362,42 @@ function parseToken() {
   if (!path.startsWith('/')) path = `/${path}`;
   const match = path.match(/^\/j\/([A-Za-z0-9_-]{16,200})$/);
   return match ? match[1] : null;
+}
+function parseOpenRoomId() {
+  try {
+    const u = new URL(location.href);
+    const r = u.searchParams.get('room') || '';
+    return /^[A-Za-z0-9_-]{6,80}$/.test(r) ? r : '';
+  } catch { return ''; }
+}
+async function loadOpenRooms() {
+  const block = $('#openRoomsBlock');
+  const list = $('#openRoomsList');
+  if (!block || !list) return;
+  try {
+    const { res, data } = await api('/api/rooms/open');
+    const rooms = (res.ok && data && Array.isArray(data.rooms)) ? data.rooms : [];
+    list.replaceChildren();
+    if (!rooms.length) { block.hidden = true; return; }
+    block.hidden = false;
+    for (const room of rooms) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn--secondary btn--block open-room-item';
+      const count = Number.isInteger(room.participantCount) ? room.participantCount : 0;
+      const max = Number.isInteger(room.maxParticipants) ? room.maxParticipants : 4;
+      btn.textContent = `Открытая комната · ${count}/${max}`;
+      btn.addEventListener('click', () => {
+        openRoomId = room.roomId;
+        const name = (nameInput?.value || '').trim() || (getProfile().name || '').trim();
+        if (!name) { nameInput?.focus(); setJoinError('Введите имя, затем выберите комнату.'); return; }
+        startJoin(name);
+      });
+      list.appendChild(btn);
+    }
+  } catch {
+    block.hidden = true;
+  }
 }
 
 function setJoinError(message) {
@@ -724,24 +769,11 @@ function bindEngine(inst) {
   });
 }
 
-function handleJoinSubmit() {
-  const name = nameInput.value.trim().replace(/\s+/g, ' ');
-  if (!name) {
-    setJoinError('Введите имя');
-    announce('Введите имя');
-    nameInput.focus();
-    return;
-  }
-  if (name.length > 32) {
-    setJoinError('Имя слишком длинное');
-    announce('Имя слишком длинное');
-    nameInput.focus();
-    return;
-  }
+function startJoinWithName(name) {
   setJoinError('');
   try { setProfile({ name }); } catch {}
   stopEngine();
-  const inst = new CallEngine({ role: 'guest', token, guestName: name });
+  const inst = new CallEngine({ role: 'guest', token, guestName: name, roomId: openRoomId || '' });
   engine = inst;
   applyScreenPrefsToUI(inst.screenPrefs || {});
   renderScreenState(inst.getScreenState ? inst.getScreenState() : {});
@@ -760,13 +792,30 @@ function handleJoinSubmit() {
   });
   fileShare.bind($('#fileInput'), $('#fileAttachBtn'), $('.chat-card'));
   showWaiting(name);
-  announce('Заявка отправлена. Ждём ответа Zisvit.');
+  announce(openRoomId && !token ? 'Подключаемся к открытой комнате…' : 'Заявка отправлена. Ждём ответа Zisvit.');
   try {
     inst.startGuest();
   } catch (err) {
     console.error('failed to start guest engine', err);
     showEndedReason('network');
   }
+}
+
+function handleJoinSubmit() {
+  const name = nameInput.value.trim().replace(/\s+/g, ' ');
+  if (!name) {
+    setJoinError('Введите имя');
+    announce('Введите имя');
+    nameInput.focus();
+    return;
+  }
+  if (name.length > 32) {
+    setJoinError('Имя слишком длинное');
+    announce('Имя слишком длинное');
+    nameInput.focus();
+    return;
+  }
+  startJoinWithName(name);
 }
 
 joinForm.addEventListener('submit', (event) => {
@@ -918,27 +967,69 @@ document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
 initChatKey().catch(() => {});
 
 token = parseToken();
+openRoomId = parseOpenRoomId();
 const isPublicJoin = !token && (location.pathname.endsWith('/join'));
+const isOpenJoin = !token && !!openRoomId;
 // Prefill remembered nickname
 try {
   const saved = (getProfile().name || '').trim();
   if (saved && nameInput && !nameInput.value) nameInput.value = saved;
 } catch {}
-if (!token && !isPublicJoin) {
-  showEnded({
-    eyebrow: 'Доступ не получен',
-    title: 'Ссылка недействительна',
-    text: 'Похоже, ссылка повреждена или устарела. Попросите у Zisvit новую ссылку.',
-    retry: false,
-    icon: 'link',
-  });
+function hasGuestResume() {
+  try {
+    const key = token || openRoomId;
+    return !!(key && sessionStorage.getItem(`sozvon.resume.${key}`));
+  } catch { return false; }
+}
+if (!token && !isPublicJoin && !isOpenJoin) {
+  // no token - show open rooms picker anyway
+  showEntry({ clearError: true });
+  loadOpenRooms();
+} else if (hasGuestResume()) {
+  // Auto-resume after hard reload (Ctrl+F5) to avoid dropping from the call.
+  const savedName = (() => { try { return (getProfile().name || '').trim(); } catch { return ''; } })() || 'Гость';
+  startJoinWithName(savedName);
 } else {
   showEntry({ clearError: true });
+  if (isPublicJoin || isOpenJoin || !token) loadOpenRooms();
   try {
     const saved = (getProfile().name || '').trim();
     if (saved && nameInput && !nameInput.value) nameInput.value = saved;
   } catch {}
 }
+
+function initSettings() {
+  const settingsDialog = $('#settingsDialog');
+  const settingsBtn = $('#settingsBtn');
+  const closeBtn = $('#settingsCloseBtn');
+  settingsBtn?.addEventListener('click', () => {
+    if (!settingsDialog) return;
+    if (typeof settingsDialog.showModal === 'function') settingsDialog.showModal();
+    else settingsDialog.setAttribute('open', '');
+  });
+  closeBtn?.addEventListener('click', () => settingsDialog?.close());
+  settingsDialog?.addEventListener('click', (e) => { if (e.target === settingsDialog) settingsDialog.close(); });
+  const liteModeToggle = $('#liteModeToggle');
+  if (liteModeToggle) { const sync=()=>{const on=isLiteMode(); liteModeToggle.checked=on; liteModeToggle.setAttribute('aria-checked',String(on));}; sync(); liteModeToggle.addEventListener('change',()=>{const on=setLiteMode(!!liteModeToggle.checked); sync(); toast(on?'Лёгкий режим включён':'Лёгкий режим выключен','info'); if(!on) setTimeout(()=>location.reload(),250);}); }
+  const snowCapsToggle = $('#snowCapsToggle');
+  if (snowCapsToggle) { const sync=()=>{const on=getSnowCapsEnabled(); snowCapsToggle.checked=on; snowCapsToggle.setAttribute('aria-checked',String(on));}; sync(); snowCapsToggle.addEventListener('change',()=>{setSnowCapsEnabled(!!snowCapsToggle.checked); sync(); location.reload();}); }
+  const compactModeToggle = $('#compactModeToggle');
+  if (compactModeToggle) { const sync=()=>{const on=getCompactMode(); compactModeToggle.checked=on; compactModeToggle.setAttribute('aria-checked',String(on));}; sync(); compactModeToggle.addEventListener('change',()=>{setCompactMode(!!compactModeToggle.checked); sync();}); }
+  const bigTextToggle = $('#bigTextToggle');
+  if (bigTextToggle) { const sync=()=>{const on=getBigText(); bigTextToggle.checked=on; bigTextToggle.setAttribute('aria-checked',String(on));}; sync(); bigTextToggle.addEventListener('change',()=>{setBigText(!!bigTextToggle.checked); sync();}); }
+  const palettePicker = $('#palettePicker');
+  const paletteColor = $('#paletteColor');
+  function syncPaletteUi() {
+    const cur = getPalette();
+    const custom = getCustomAccent();
+    palettePicker?.querySelectorAll('[data-palette]').forEach((btn) => { const on = btn.getAttribute('data-palette') === cur; btn.classList.toggle('is-active', on); btn.setAttribute('aria-pressed', String(on)); });
+    if (paletteColor) paletteColor.value = custom || paletteColor.value || '#bdbdbd';
+  }
+  syncPaletteUi();
+  palettePicker?.addEventListener('click', (e) => { const btn = e.target.closest('[data-palette]'); if(!btn) return; const val = btn.getAttribute('data-palette'); if(val==='custom'){ try{paletteColor?.click();}catch{} setPalette('custom'); syncPaletteUi(); return;} if(val){ setPalette(val); syncPaletteUi(); }});
+  paletteColor?.addEventListener('input', () => { setCustomAccent(paletteColor.value); setPalette('custom'); syncPaletteUi(); });
+}
+initSettings();
 
 async function loadGuestVersion() {
   const el = document.getElementById('appVersion');

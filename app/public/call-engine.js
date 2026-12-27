@@ -471,7 +471,8 @@ export class CallEngine {
   }
 
   _resumeStoreKey() {
-    return this.token ? `sozvon.resume.${this.token}` : '';
+    const key = this.token || this.roomId;
+    return key ? `sozvon.resume.${key}` : '';
   }
   _loadResumeToken() {
     try { const k = this._resumeStoreKey(); return k ? (sessionStorage.getItem(k) || null) : null; } catch { return null; }
@@ -498,7 +499,7 @@ export class CallEngine {
         this.resuming = true;
         this.send({ type: 'guest.resume', resumeToken: rt });
       } else {
-        this.send({ type: 'guest.join', token: this.token, name: this.guestName });
+        this.send({ type: 'guest.join', token: this.token, roomId: this.roomId || '', name: this.guestName });
       }
     } else if (this.phase === 'inCall' && this.resumeToken) {
       this.resuming = true;

@@ -253,7 +253,7 @@ export class RoomManager {
     return null;
   }
 
-  createRoom(maxParticipants, { ownerId = null, persistent = false } = {}) {
+  createRoom(maxParticipants, { ownerId = null, persistent = false, open = false } = {}) {
     if (this.rooms.size >= 20) {
       throw new RoomError('ROOM_LIMIT', 'Слишком много активных комнат (макс. 20)');
     }
@@ -293,7 +293,7 @@ export class RoomManager {
     };
     this.rooms.set(room.id, room);
     this._everHadRooms = true;
-    this.log(`room created ${room.id} max=${max} owner=${ownerId ? 'yes' : 'admin'} persistent=${room.persistent ? 'yes' : 'no'}`);
+    this.log(`room created ${room.id} max=${max} owner=${ownerId ? 'yes' : 'admin'} persistent=${room.persistent ? 'yes' : 'no'} open=${room.open ? 'yes' : 'no'}`);
     this._saveState();
     return room;
   }
@@ -304,6 +304,18 @@ export class RoomManager {
       return { active: false, maxParticipants: this.config.maxParticipants };
     }
     return this.roomSummary(room);
+  }
+
+  setRoomOpen(roomId, open) {
+    const room = this.getRoom(roomId);
+    if (!room) return null;
+    room.open = !!open;
+    this._saveState();
+    return this.roomSummary(room);
+  }
+
+  listOpenRooms() {
+    return [...this.rooms.values()].filter((r) => r.open && r.active).map((r) => this.roomSummary(r));
   }
 
   roomSummary(room) {
@@ -323,6 +335,7 @@ export class RoomManager {
       maxParticipants: room.maxParticipants,
       hostOnline: room.host.online,
       persistent: !!room.persistent,
+      open: !!room.open,
       ownerId: room.ownerId ? String(room.ownerId).slice(0, 8) : null,
       participants,
     };
@@ -525,8 +538,13 @@ export class RoomManager {
       return;
     }
     const token = typeof msg?.token === 'string' ? msg.token : '';
-    // Require a valid room token (no legacy/public join without token).
-    const room = token ? this.getRoomByToken(token) : null;
+    const requestedRoomId = typeof msg?.roomId === 'string' ? msg.roomId : '';
+    // Token join (private link) OR open-room join by roomId.
+    let room = token ? this.getRoomByToken(token) : null;
+    if (!room && requestedRoomId) {
+      const candidate = this.getRoom(requestedRoomId);
+      if (candidate && candidate.active && candidate.open) room = candidate;
+    }
     if (!room) {
       this.decline(client, 'invalid_link');
       return;
@@ -549,6 +567,11 @@ export class RoomManager {
       createdAt: Date.now(),
       timer: null,
     };
+    // Open room: admit immediately (no host approval needed).
+    if (room.open) {
+      this.acceptGuest(room, req);
+      return;
+    }
     req.timer = setTimeout(() => this.handlePendingTimeout(room, requestId), this.config.pendingTimeoutMs);
     req.timer.unref?.();
     room.pending.set(requestId, req);

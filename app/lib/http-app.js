@@ -530,6 +530,24 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         return;
       }
 
+      if (pathname === '/api/host/room/open') {
+        if (method !== 'POST') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
+        if (!originAllowed(req)) { sendJson(res, 403, { error: 'forbidden_origin' }); return; }
+        const admin = isHost(req);
+        const owner = getOwner(req);
+        if (!admin && !owner) { sendJson(res, 401, { error: 'unauthorized' }); return; }
+        let body;
+        try { body = await readJsonBody(req, 4096); } catch (err) { sendJson(res, err.status || 400, { error: 'bad_request' }); return; }
+        const roomId = isObj(body) ? String(body.roomId || '') : '';
+        const room = admin ? (roomId ? rooms.getRoom(roomId) : rooms.getAnyRoom()) : rooms.getRoomByOwner(owner.ownerId);
+        if (!room) { sendJson(res, 404, { error: 'room_not_found' }); return; }
+        if (!admin && room.ownerId !== owner.ownerId) { sendJson(res, 403, { error: 'forbidden' }); return; }
+        const open = isObj(body) ? !!body.open : false;
+        const updated = rooms.setRoomOpen(room.id, open);
+        sendJson(res, 200, { ok: true, room: updated });
+        return;
+      }
+
       if (pathname === '/api/host/room') {
         if (method === 'GET') {
           const admin = isHost(req);
@@ -640,6 +658,12 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         return;
       }
 
+      if (pathname === '/api/rooms/open') {
+        if (method !== 'GET') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
+        sendJson(res, 200, { ok: true, rooms: rooms.listOpenRooms() });
+        return;
+      }
+
       if (pathname === '/api/rooms') {
         if (method !== 'POST') {
           sendJson(res, 405, { error: 'method_not_allowed' });
@@ -681,7 +705,8 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         try {
           const requestedMax = Object.prototype.hasOwnProperty.call(body, 'maxParticipants') ? body.maxParticipants : undefined;
           const persistent = !!body.persistent;
-          const room = rooms.createRoom(requestedMax, { ownerId: admin ? null : owner.ownerId, persistent });
+          const open = !!body.open;
+          const room = rooms.createRoom(requestedMax, { ownerId: admin ? null : owner.ownerId, persistent, open });
           sendJson(res, 201, { room: rooms.roomSummary(room), owned: !admin });
           return;
         } catch (err) {
