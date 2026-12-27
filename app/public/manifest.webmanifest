@@ -1,7 +1,7 @@
 {
-  "name": "Созвон — голосовая комната",
+  "name": "Курилка — голосовая комната",
   "short_name": "Курилка",
-  "description": "Голосовая конференция с подтверждением гостей хостом",
+  "description": "Приватная голосовая комната с гостями, чатом и шарингом экрана",
   "lang": "ru",
   "start_url": "./host",
   "scope": "./",
@@ -13,7 +13,7 @@
       "src": "icons/logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
