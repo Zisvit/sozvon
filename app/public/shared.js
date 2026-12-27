@@ -708,8 +708,8 @@ export function initSeasonalDecor() {
 function initSnowCaps() {
   if (isLiteMode()) return;
   try { if (localStorage.getItem('sozvon.snowCaps') === '0') return; } catch {}
-  // snow sits only on main stage (not on chat/settings/entry/buttons)
-  const cards = Array.from(document.querySelectorAll('.stage'));
+  // snow on main panels (stage + chat), not on settings/entry/buttons
+  const cards = Array.from(document.querySelectorAll('.stage, .chat-card'));
   const caps = [];
   for (const card of cards) {
     if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
@@ -730,14 +730,14 @@ function initSnowCaps() {
     cap.c.style.left = '2px';
     cap.c.style.width = 'calc(100% - 4px)';
     const w = Math.max(60, Math.floor(cap.card.clientWidth - 4));
-    const h = 40;
+    const h = 28;
     if (cap.c.width !== w || cap.c.height !== h) {
       cap.c.width = w; cap.c.height = h;
-      // тонкая аккуратная шапка
-      cap.h = Array.from({length:w}, (_,i) => 4 + Math.random()*4 + Math.sin(i*0.12)*1.2 + Math.sin(i*0.04)*1.4);
+      // очень тонкая шапка
+      cap.h = Array.from({length:w}, (_,i) => 2 + Math.random()*2.2 + Math.sin(i*0.14)*0.7 + Math.sin(i*0.05)*0.9);
       cap.n = Array.from({length:w}, () => Math.random());
       cap.bump = Array.from({length:w}, () => Math.random());
-      cap.warmup = 4;
+      cap.warmup = 3;
     }
   }
 
@@ -748,8 +748,8 @@ function initSnowCaps() {
     const base = c.height;
     const radius = Math.max(parseFloat(cap.c.style.borderTopLeftRadius) || 0, parseFloat(cap.c.style.borderTopRightRadius) || 0);
     const edgePad = Math.max(18, Math.min(40, Math.floor(c.width * 0.07), radius + 12));
-    // тонкая линия снега строго по верхней кромке
-    const baseY = base - 6;
+    // очень тонкая линия снега строго по верхней кромке
+    const baseY = base - 4;
     const pts = [];
     for (let x=0;x<c.width;x++) {
       const t = Math.min(x, c.width - 1 - x);
@@ -867,7 +867,7 @@ function initSnowCaps() {
     for (const cap of caps) {
       if (cap.warmup == null) cap.warmup = 6;
       sizeCap(cap);
-      const max = 10;
+      const max = 6;
       for (let i=1;i<cap.h.length-1;i++) {
         if (cap.h[i] > max) { const excess=(cap.h[i]-max)*0.22; cap.h[i]-=excess; cap.h[i-1]+=excess*0.5; cap.h[i+1]+=excess*0.5; }
         const avg=(cap.h[i-1]+cap.h[i]+cap.h[i+1])/3;
@@ -877,8 +877,8 @@ function initSnowCaps() {
       for (let i=0;i<cap.h.length;i++) {
         const settleRate = cap.warmup > 0 ? 0.0012 : 0.00055;
         cap.h[i] *= (1 - settleRate);
-        if (cap.warmup <= 0 && Math.random() < 0.018) cap.h[i] = Math.min(11, cap.h[i] + 0.25 + Math.random()*0.35);
-        if (cap.h[i] < 0.5) cap.h[i] = 0.5;
+        if (cap.warmup <= 0 && Math.random() < 0.015) cap.h[i] = Math.min(6.5, cap.h[i] + 0.15 + Math.random()*0.2);
+        if (cap.h[i] < 0.35) cap.h[i] = 0.35;
       }
       if (cap.warmup > 0) cap.warmup -= 1;
       draw(cap);
@@ -946,15 +946,17 @@ export function playNotifySound() {
 }
 
 /* Layout editor / visibility */
-const LAYOUT_KEY = 'sozvon.layout.v2';
+const LAYOUT_KEY = 'sozvon.layout.v3';
 const LAYOUT_DEFAULT = {
   preset: 'classic', showChat: true, showScreen: true, showMetrics: true, swap: false,
-  sidebarWidth: 0, chatHeight: 0, stageHeight: 0, stack: false, editMode: false,
+  sidebarWidth: 0, chatHeight: 0, stageHeight: 0, sidebarHeight: 0, stack: false, editMode: false,
   order: { stage: 1, chat: 2, sidebar: 3 }
 };
 export function getLayoutPrefs() {
-  try { return { ...LAYOUT_DEFAULT, ...(JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {}), order: { ...LAYOUT_DEFAULT.order, ...((JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {}).order || {}) } }; }
-  catch { return { ...LAYOUT_DEFAULT }; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {};
+    return { ...LAYOUT_DEFAULT, ...raw, order: { ...LAYOUT_DEFAULT.order, ...(raw.order || {}) } };
+  } catch { return { ...LAYOUT_DEFAULT }; }
 }
 export function setLayoutPrefs(patch) {
   const cur = getLayoutPrefs();
@@ -978,89 +980,162 @@ export function applyLayoutPrefs(prefs = getLayoutPrefs()) {
   const side = document.querySelector('.sidebar');
 
   if (layout) {
-    layout.style.gridTemplateColumns = p.stack ? '1fr' : (p.sidebarWidth ? `minmax(0,1fr) ${Math.max(260, Math.min(520, Number(p.sidebarWidth)))}px` : '');
+    layout.style.gridTemplateColumns = p.stack ? '1fr' : (p.sidebarWidth ? `minmax(0,1fr) ${Math.max(260, Math.min(720, Number(p.sidebarWidth)))}px` : '');
   }
-  if (stageCol) {
-    stageCol.style.order = p.swap ? '2' : '';
-  }
+  if (stageCol) stageCol.style.order = p.swap ? '2' : '';
   if (side) {
-    side.style.order = p.swap ? '1' : '';
-    if (p.sidebarWidth && !p.stack) side.style.maxWidth = 'none';
-    else side.style.maxWidth = '';
+    side.style.order = p.swap ? '1' : String(p.order.sidebar ?? 3);
+    side.style.maxWidth = '';
+    side.style.minHeight = p.sidebarHeight ? `${Math.max(180, Math.min(1200, Number(p.sidebarHeight)))}px` : '';
   }
   if (stage) {
     stage.style.order = String(p.order.stage ?? 1);
-    stage.style.minHeight = p.stageHeight ? `${Math.max(180, Math.min(900, Number(p.stageHeight)))}px` : '';
+    stage.style.minHeight = p.stageHeight ? `${Math.max(180, Math.min(1200, Number(p.stageHeight)))}px` : '';
   }
   if (chat) {
     chat.style.order = String(p.order.chat ?? 2);
-    chat.style.height = p.chatHeight ? `${Math.max(160, Math.min(900, Number(p.chatHeight)))}px` : '';
+    chat.style.height = p.chatHeight ? `${Math.max(140, Math.min(1200, Number(p.chatHeight)))}px` : '';
   }
-  if (side) side.style.order = p.swap ? '1' : String(p.order.sidebar ?? 3);
   document.documentElement.classList.toggle('layout-edit', !!p.editMode);
 }
 
-function bindDragReorder() {
-  const pairs = [
-    { sel: '.stage', key: 'stage' },
-    { sel: '.chat-card', key: 'chat' },
-  ];
-  let touchFrom = null;
-  for (const { sel, key } of pairs) {
-    const el = document.querySelector(sel);
-    if (!el || el._layoutDragBound) continue;
-    el._layoutDragBound = true;
-    el.addEventListener('dragstart', (e) => {
-      if (!getLayoutPrefs().editMode) { e.preventDefault(); return; }
-      e.dataTransfer?.setData('text/plain', key);
-      el.classList.add('is-dragging');
-    });
-    el.addEventListener('dragend', () => el.classList.remove('is-dragging'));
-    el.addEventListener('dragover', (e) => { if (getLayoutPrefs().editMode) e.preventDefault(); });
-    el.addEventListener('drop', (e) => {
-      if (!getLayoutPrefs().editMode) return;
-      e.preventDefault();
-      const from = e.dataTransfer?.getData('text/plain');
-      if (!from || from === key) return;
-      const p = getLayoutPrefs();
-      const order = { ...p.order };
-      const a = order[from] ?? 1; const b = order[key] ?? 2;
-      order[from] = b; order[key] = a;
-      setLayoutPrefs({ order });
-      syncLayoutControls();
-    });
-    // touch/pointer fallback
-    el.addEventListener('pointerdown', (e) => {
-      if (!getLayoutPrefs().editMode) return;
-      if (e.target.closest('button,input,textarea,select,a,label')) return;
-      touchFrom = key;
-      el.setPointerCapture?.(e.pointerId);
-      el.classList.add('is-dragging');
-    });
-    el.addEventListener('pointerup', (e) => {
-      if (!getLayoutPrefs().editMode) return;
-      el.classList.remove('is-dragging');
-      if (!touchFrom) return;
-      const to = document.elementsFromPoint(e.clientX, e.clientY).map(n=>n.closest?.('.stage,.chat-card')).find(Boolean);
-      const map = new Map(pairs.map(p=>[document.querySelector(p.sel), p.key]));
-      const toKey = map.get(to);
-      if (toKey && toKey !== touchFrom) {
-        const p = getLayoutPrefs(); const order={...p.order};
-        const a=order[touchFrom]??1, b=order[toKey]??2; order[touchFrom]=b; order[toKey]=a;
-        setLayoutPrefs({ order }); syncLayoutControls();
-      }
-      touchFrom = null;
-    });
+function ensureEditorBar() {
+  let bar = document.getElementById('layoutEditorBar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'layoutEditorBar';
+  bar.className = 'layout-editor-bar';
+  bar.innerHTML = `
+    <div class="layout-editor-bar__inner">
+      <strong>Редактор интерфейса</strong>
+      <span class="muted muted--sm">Тяните блоки за заголовок. Тяните за угол — менять размер. Правая панель тоже двигается.</span>
+      <div class="layout-editor-bar__actions">
+        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="swap">Поменять стороны</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="stack">Стек/Колонки</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-layout-action="reset">Сброс</button>
+        <button type="button" class="btn btn--primary btn--sm" data-layout-action="done">Готово</button>
+      </div>
+    </div>`;
+  document.body.appendChild(bar);
+  bar.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-layout-action]');
+    if (!btn) return;
+    const a = btn.getAttribute('data-layout-action');
+    if (a === 'done') { setEditMode(false); syncLayoutControls(); }
+    if (a === 'reset') { try { localStorage.removeItem(LAYOUT_KEY); } catch {} applyLayoutPrefs({ ...LAYOUT_DEFAULT }); setEditMode(false); syncLayoutControls(); }
+    if (a === 'swap') { setLayoutPrefs({ swap: !getLayoutPrefs().swap }); syncLayoutControls(); }
+    if (a === 'stack') { const p=getLayoutPrefs(); setLayoutPrefs({ stack: !p.stack, preset: !p.stack ? 'stack':'classic' }); syncLayoutControls(); }
+  });
+  return bar;
+}
+
+function markEditableBlocks(on) {
+  const blocks = [
+    { el: document.querySelector('.stage'), key: 'stage' },
+    { el: document.querySelector('.chat-card'), key: 'chat' },
+    { el: document.querySelector('.sidebar'), key: 'sidebar' },
+  ].filter(x => x.el);
+  for (const { el, key } of blocks) {
+    el.classList.toggle('layout-editable', !!on);
+    el.dataset.layoutKey = key;
+    let handle = el.querySelector(':scope > .layout-resize-handle');
+    if (on && !handle) {
+      handle = document.createElement('div');
+      handle.className = 'layout-resize-handle';
+      handle.title = 'Потянуть для изменения размера';
+      el.appendChild(handle);
+      bindResizeHandle(el, handle, key);
+    }
+    if (!on && handle) handle.remove();
+    bindDragBlock(el, key);
   }
+}
+
+function bindResizeHandle(el, handle, key) {
+  if (handle._bound) return; handle._bound = true;
+  let start = null;
+  handle.addEventListener('pointerdown', (e) => {
+    if (!getLayoutPrefs().editMode) return;
+    e.preventDefault(); e.stopPropagation();
+    const r = el.getBoundingClientRect();
+    start = { x: e.clientX, y: e.clientY, w: r.width, h: r.height, key, sidebarW: getLayoutPrefs().sidebarWidth || r.width };
+    handle.setPointerCapture?.(e.pointerId);
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (key === 'stage') setLayoutPrefs({ stageHeight: Math.max(180, Math.min(1200, Math.round(start.h + dy))) });
+    if (key === 'chat') setLayoutPrefs({ chatHeight: Math.max(140, Math.min(1200, Math.round(start.h + dy))) });
+    if (key === 'sidebar') {
+      const p = getLayoutPrefs();
+      const nextW = p.swap ? Math.round(start.sidebarW - dx) : Math.round(start.sidebarW + dx);
+      setLayoutPrefs({ sidebarWidth: Math.max(260, Math.min(720, nextW)), sidebarHeight: Math.max(180, Math.min(1200, Math.round(start.h + dy))) });
+    }
+  });
+  const end = () => { start = null; syncLayoutControls(); };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+}
+
+function bindDragBlock(el, key) {
+  if (el._layoutDragBound) return;
+  el._layoutDragBound = true;
+  let drag = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (!getLayoutPrefs().editMode) return;
+    if (e.target.closest('.layout-resize-handle,button,input,textarea,select,a,label,.chat-msg,.chat-log')) return;
+    // drag from header/top area
+    const rect = el.getBoundingClientRect();
+    if (e.clientY - rect.top > 56) return;
+    drag = { key, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved:false };
+    el.setPointerCapture?.(e.pointerId);
+    el.classList.add('is-dragging');
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (Math.abs(e.clientX-drag.startX)+Math.abs(e.clientY-drag.startY) > 8) drag.moved = true;
+  });
+  el.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    el.classList.remove('is-dragging');
+    const d = drag; drag = null;
+    if (!d.moved) return;
+    const p = getLayoutPrefs();
+    const targets = [
+      { key:'stage', el: document.querySelector('.stage') },
+      { key:'chat', el: document.querySelector('.chat-card') },
+      { key:'sidebar', el: document.querySelector('.sidebar') },
+    ].filter(x=>x.el && x.key !== d.key);
+    let best = null;
+    for (const t of targets) {
+      const r = t.el.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      const dist = Math.hypot(dx,dy);
+      if (inside || dist < 140) { if (!best || dist < best.dist) best = { ...t, dist, inside }; }
+    }
+    if (!best) return;
+    if ((d.key === 'sidebar' && best.key !== 'sidebar') || (best.key === 'sidebar' && d.key !== 'sidebar')) {
+      // swap sidebar side
+      setLayoutPrefs({ swap: !p.swap });
+    } else {
+      const order = { ...p.order };
+      const a = order[d.key] ?? 1; const b = order[best.key] ?? 2;
+      order[d.key] = b; order[best.key] = a;
+      setLayoutPrefs({ order });
+    }
+    syncLayoutControls();
+  });
+  el.addEventListener('pointercancel', () => { el.classList.remove('is-dragging'); drag=null; });
 }
 
 function setEditMode(on) {
   const p = setLayoutPrefs({ editMode: !!on });
-  document.querySelectorAll('.stage, .chat-card').forEach((el) => {
-    el.draggable = !!p.editMode;
-    el.classList.toggle('layout-editable', !!p.editMode);
-  });
-  bindDragReorder();
+  ensureEditorBar().classList.toggle('is-on', !!p.editMode);
+  markEditableBlocks(!!p.editMode);
+  document.body.classList.toggle('layout-edit-mode', !!p.editMode);
 }
 
 function syncLayoutControls() {
@@ -1079,8 +1154,9 @@ function syncLayoutControls() {
   const sh = byId('layoutStageHeight'); if (sh) sh.value = String(p.stageHeight || 420);
   const st = byId('layoutStack'); if (st) st.checked = !!p.stack;
   const em = byId('layoutEditMode'); if (em) em.checked = !!p.editMode;
-  const label = byId('layoutEditModeLabel'); if (label) label.textContent = p.editMode ? 'Режим редактора: вкл (тащите блоки)' : 'Режим редактора: выкл';
+  const label = byId('layoutEditModeLabel'); if (label) label.textContent = p.editMode ? 'Редактор активен' : 'Полный редактор: перетаскивание и размеры блоков';
   document.querySelectorAll('[data-layout-preset]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-layout-preset') === (p.stack ? 'stack' : p.preset)));
+  const bar = document.getElementById('layoutEditorBar'); if (bar) bar.classList.toggle('is-on', !!p.editMode);
 }
 
 export function initLayoutControls() {
@@ -1095,12 +1171,13 @@ export function initLayoutControls() {
   screen?.addEventListener('change', () => { setLayoutPrefs({ showScreen: !!screen.checked }); syncLayoutControls(); });
   metrics?.addEventListener('change', () => { setLayoutPrefs({ showMetrics: !!metrics.checked }); syncLayoutControls(); });
   swap?.addEventListener('change', () => { setLayoutPrefs({ swap: !!swap.checked }); syncLayoutControls(); });
-
-  byId('layoutSidebarWidth')?.addEventListener('input', (e) => { setLayoutPrefs({ sidebarWidth: Number(e.target.value)||0 }); });
-  byId('layoutChatHeight')?.addEventListener('input', (e) => { setLayoutPrefs({ chatHeight: Number(e.target.value)||0 }); });
-  byId('layoutStageHeight')?.addEventListener('input', (e) => { setLayoutPrefs({ stageHeight: Number(e.target.value)||0 }); });
   byId('layoutStack')?.addEventListener('change', (e) => { setLayoutPrefs({ stack: !!e.target.checked, preset: e.target.checked ? 'stack' : 'classic' }); syncLayoutControls(); });
-  byId('layoutEditMode')?.addEventListener('change', (e) => { setEditMode(!!e.target.checked); syncLayoutControls(); });
+
+  byId('layoutOpenEditorBtn')?.addEventListener('click', () => {
+    // close settings dialog if open
+    const dlg = byId('settingsDialog'); try { dlg?.close?.(); } catch {}
+    setEditMode(true); syncLayoutControls();
+  });
   byId('layoutResetBtn')?.addEventListener('click', () => {
     try { localStorage.removeItem(LAYOUT_KEY); } catch {}
     applyLayoutPrefs({ ...LAYOUT_DEFAULT });
@@ -1113,10 +1190,10 @@ export function initLayoutControls() {
     if (!btn) return;
     const preset = btn.getAttribute('data-layout-preset');
     const patch = { preset, stack: preset === 'stack' };
-    if (preset === 'classic') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:320, chatHeight:260, stageHeight:420 });
-    if (preset === 'focus-screen') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:300, chatHeight:200, stageHeight:560 });
-    if (preset === 'focus-chat') Object.assign(patch, { showChat:true, showScreen:false, showMetrics:false, swap:true, sidebarWidth:320, chatHeight:520, stageHeight:280 });
-    if (preset === 'stack') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:320, chatHeight:280, stageHeight:360 });
+    if (preset === 'classic') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:320, chatHeight:260, stageHeight:420, sidebarHeight:0 });
+    if (preset === 'focus-screen') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:300, chatHeight:200, stageHeight:560, sidebarHeight:0 });
+    if (preset === 'focus-chat') Object.assign(patch, { showChat:true, showScreen:false, showMetrics:false, swap:true, sidebarWidth:320, chatHeight:520, stageHeight:280, sidebarHeight:0 });
+    if (preset === 'stack') Object.assign(patch, { showChat:true, showScreen:true, showMetrics:true, swap:false, sidebarWidth:320, chatHeight:280, stageHeight:360, sidebarHeight:0 });
     setLayoutPrefs(patch); syncLayoutControls();
   });
 

@@ -1237,25 +1237,11 @@ svg {
   font-size: 1.55rem;
 }
 
-.avatar--c0 {
-  background: linear-gradient(135deg, #e0e0e0, #b0b0b0);
-}
-
-.avatar--c1 {
-  background: linear-gradient(135deg, #f0f0f0, #bdbdbd);
-}
-
-.avatar--c2 {
-  background: linear-gradient(135deg, #d0d0d0, #9a9a9a);
-}
-
-.avatar--c3 {
-  background: linear-gradient(135deg, #cfcfcf, #8f8f8f);
-}
-
-.avatar--c4 {
-  background: linear-gradient(135deg, #e5e5e5, #bdbdbd);
-}
+.avatar--c0 { background: linear-gradient(135deg, #7c8cff, #4f5bd5); color:#fff; }
+.avatar--c1 { background: linear-gradient(135deg, #ff8a7a, #d95c5c); color:#fff; }
+.avatar--c2 { background: linear-gradient(135deg, #6fd3a3, #2f9e72); color:#fff; }
+.avatar--c3 { background: linear-gradient(135deg, #f2c76e, #d89b2b); color:#1a1408; }
+.avatar--c4 { background: linear-gradient(135deg, #c58cff, #8a5ad6); color:#fff; }
 
 .tile--speaking .avatar {
   transform: scale(1.05);
@@ -3439,10 +3425,10 @@ body.page--room .chat-log:empty + .empty-note{flex:1 1 auto;display:flex;align-i
 /* Snow cap: sits on rounded panel top */
 .snow-cap{
   position:absolute !important;
-  top:-34px !important;
+  top:-22px !important;
   left:2px !important;
   width:calc(100% - 4px) !important;
-  height:40px !important;
+  height:28px !important;
   pointer-events:auto;
   z-index:3 !important;
   background:transparent !important;
@@ -3698,3 +3684,15 @@ html[data-compact="1"] .stage { gap: 8px; }
 @media (max-width: 760px){
   .layout-range span{font-size:12px}
 }
+
+/* full layout editor */
+.layout-editor-bar{display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;pointer-events:none}
+.layout-editor-bar.is-on{display:block}
+.layout-editor-bar__inner{pointer-events:auto;max-width:1100px;margin:0 auto;background:rgba(20,22,28,.94);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 40px rgba(0,0,0,.45);backdrop-filter:blur(10px);border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.layout-editor-bar__actions{display:flex;gap:8px;flex-wrap:wrap}
+.layout-editable{outline:2px dashed color-mix(in srgb, var(--accent,#bdbdbd) 65%, #fff 10%) !important; outline-offset:3px; cursor:grab; position:relative}
+.layout-editable.is-dragging{opacity:.6; cursor:grabbing}
+.layout-resize-handle{position:absolute;right:6px;bottom:6px;width:18px;height:18px;border-right:2px solid rgba(255,255,255,.7);border-bottom:2px solid rgba(255,255,255,.7);border-radius:2px;cursor:nwse-resize;z-index:20;opacity:.85}
+.layout-resize-handle:hover{opacity:1;transform:scale(1.05)}
+.layout-edit-mode .stage,.layout-edit-mode .chat-card,.layout-edit-mode .sidebar{user-select:none}
+.sidebar.layout-editable{min-height:120px}

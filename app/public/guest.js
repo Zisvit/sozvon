@@ -1128,14 +1128,26 @@ try{initLayoutControls();}catch{}
   const textEl = document.getElementById('suggestionText');
   const statusEl = document.getElementById('suggestionStatus');
   if (!btn || !textEl) return;
+  const CD = 30000;
+  const key = 'sozvon.suggestion.lastAt';
+  const leftMs = () => { try { return Math.max(0, CD - (Date.now() - Number(localStorage.getItem(key)||0))); } catch { return 0; } };
+  const tick = () => {
+    const ms = leftMs();
+    btn.disabled = ms > 0;
+    if (ms > 0 && statusEl && !statusEl.dataset.busy) statusEl.textContent = `Подождите ${Math.ceil(ms/1000)} сек.`;
+    if (ms <= 0 && statusEl && !statusEl.dataset.busy && statusEl.textContent.startsWith('Подождите')) statusEl.textContent = '';
+  };
+  setInterval(tick, 500); tick();
   btn.addEventListener('click', async () => {
     const text = String(textEl.value || '').trim();
     if (!text) { if (statusEl) statusEl.textContent = 'Напишите предложение.'; return; }
+    if (leftMs() > 0) { tick(); return; }
     btn.disabled = true;
-    if (statusEl) statusEl.textContent = 'Отправка…';
+    if (statusEl) { statusEl.dataset.busy = '1'; statusEl.textContent = 'Отправка…'; }
     try {
       const { res, data } = await api('/api/suggestions', { method: 'POST', body: { text, page: location.pathname } });
       if (res.ok && data?.ok) {
+        try { localStorage.setItem(key, String(Date.now())); } catch {}
         textEl.value = '';
         if (statusEl) statusEl.textContent = 'Отправлено. Спасибо!';
         toast('Предложение отправлено', 'ok');
@@ -1144,7 +1156,7 @@ try{initLayoutControls();}catch{}
       }
     } catch {
       if (statusEl) statusEl.textContent = 'Нет связи с сервером.';
-    } finally { btn.disabled = false; }
+    } finally { if (statusEl) delete statusEl.dataset.busy; tick(); }
   });
 })();
 

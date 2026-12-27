@@ -179,10 +179,9 @@ function renderSuggestions() {
 
 async function loadSuggestions({ silent = false } = {}) {
   try {
-    const res = await fetch('/api/host/suggestions', { credentials: 'same-origin' });
+    const { res, data } = await api('/api/host/suggestions');
     if (res.status === 401) { suggestions = []; renderSuggestions(); return; }
-    const data = await res.json().catch(() => ({}));
-    suggestions = Array.isArray(data.items) ? data.items : [];
+    suggestions = Array.isArray(data?.items) ? data.items : [];
     renderSuggestions();
   } catch (e) {
     if (!silent) toast('Не удалось загрузить предложения', 'error');
