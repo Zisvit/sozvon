@@ -67,6 +67,27 @@ test('hostAttach requires authentication and sends NO_ROOM when empty', () => {
   assert.equal(host.last('room.state').iceServers.length, 2);
 });
 
+test('admin observer cannot act on owner-owned room', () => {
+  const rooms = makeRooms();
+  const room = rooms.createRoom(undefined, { ownerId: 'owner-1' });
+  const owner = makeClient(false); owner.ownerId = 'owner-1';
+  rooms.hostAttach(owner, room.id);
+  const guest = makeClient();
+  rooms.guestJoin(guest, { token: room.token, name: 'Гость' });
+  const requestId = owner.last('join.request').requestId;
+  rooms.hostDecide(owner, { requestId, accept: true });
+  const guestId = guest.last('join.accepted').selfId;
+
+  const admin = makeClient(true);
+  rooms.hostAttach(admin, room.id); // admin views чужую комнату
+  assert.equal(admin.last('host.mode').mode, 'observer');
+  assert.throws(() => rooms.hostKick(admin, { peerId: guestId }), (e) => e.code === 'FORBIDDEN');
+  assert.throws(() => rooms.hostEnd(admin), (e) => e.code === 'FORBIDDEN');
+  // owner still primary
+  rooms.hostKick(owner, { peerId: guestId });
+  assert.equal(rooms.getRoomById(room.id).participants.size, 0);
+});
+
 test('demoted host observer cannot perform host actions', () => {
   const rooms = makeRooms();
   const room = rooms.createRoom();

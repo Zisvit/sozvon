@@ -505,7 +505,7 @@ export class RoomManager {
       client.send({ type: 'error', code: 'NO_ROOM', message: 'Нет активной комнаты' });
       return;
     }
-    const isOwner = !!(ownerId && room.ownerId && ownerId === room.ownerId);
+    const isOwner = !!((ownerId && room.ownerId && ownerId === room.ownerId) || (isAdmin && !room.ownerId));
     if (!isAdmin && !isOwner) {
       throw new RoomError('UNAUTHORIZED', 'Требуется вход хоста');
     }
