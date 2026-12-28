@@ -443,7 +443,7 @@ function showEntry({ clearError = true } = {}) {
   setWaitingError('');
 }
 
-function showWaiting(name) {
+function showWaiting(name, { statusText = 'Отправляем заявку Zisvit…' } = {}) {
   inCall = false;
   entryView.hidden = true;
   waitingView.hidden = false;
@@ -466,7 +466,7 @@ function showWaiting(name) {
   } else {
     waitingAvatar.textContent = initials(name);
   }
-  waitingStatus.textContent = 'Отправляем заявку Zisvit…';
+  waitingStatus.textContent = statusText;
 }
 
 function showCallView() {
@@ -847,8 +847,9 @@ function startJoinWithName(name, { manual = false } = {}) {
     },
   });
   fileShare.bind($('#fileInput'), $('#fileAttachBtn'), $('.chat-card'));
-  showWaiting(name);
-  announce(openRoomId && !token ? 'Подключаемся к открытой комнате…' : 'Заявка отправлена. Ждём ответа Zisvit.');
+  const openJoin = !!(openRoomId && !token);
+  showWaiting(name, { statusText: openJoin ? 'Подключаемся к открытой комнате…' : 'Отправляем заявку Zisvit…' });
+  announce(openJoin ? 'Подключаемся к открытой комнате…' : 'Заявка отправлена. Ждём ответа Zisvit.');
   try {
     inst.startGuest();
   } catch (err) {
@@ -1050,9 +1051,8 @@ if (!token && !isPublicJoin && !isOpenJoin) {
   // Auto-resume after hard reload (Ctrl+F5) to avoid dropping from the call.
   // Small delay lets server process the old WS close before we send guest.resume.
   const savedName = (() => { try { return (getProfile().name || '').trim().replace(/\s+/g,' ').slice(0,32); } catch { return ''; } })() || 'Гость';
-  showWaiting(savedName);
+  showWaiting(savedName, { statusText: 'Восстанавливаем подключение…' });
   setWaitingError('');
-  waitingStatus.textContent = 'Восстанавливаем подключение…';
   setTimeout(() => startJoinWithName(savedName), 700);
 } else {
   showEntry({ clearError: true });
