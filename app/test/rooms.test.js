@@ -191,7 +191,7 @@ test('maxParticipants limit and invalid link', () => {
   assert.equal(g2.closed.code, 4003);
 });
 
-test('profileUpdate rejects too-long guest name', () => {
+test('profileUpdate rejects too-long guest name and accepts valid', () => {
   const rooms = makeRooms();
   const room = rooms.createRoom();
   const host = makeClient(true);
@@ -200,8 +200,11 @@ test('profileUpdate rejects too-long guest name', () => {
   rooms.guestJoin(guest, { token: room.token, name: 'Боря' });
   rooms.hostDecide(host, { requestId: guest.last('join.pending').requestId, accept: true });
   rooms.profileUpdate(guest, { name: '  Очень   длинное имя которое должно быть обрезано по лимиту  ' });
-  const updated = host.messages.filter((m) => m.type === 'peer.updated').at(-1).peer;
+  let updated = host.messages.filter((m) => m.type === 'peer.updated').at(-1).peer;
   assert.equal(updated.name, 'Боря');
+  rooms.profileUpdate(guest, { name: '  Новый   Ник  ' });
+  updated = host.messages.filter((m) => m.type === 'peer.updated').at(-1).peer;
+  assert.equal(updated.name, 'Новый Ник');
 });
 
 test('sweep does not delete active rooms', () => {
