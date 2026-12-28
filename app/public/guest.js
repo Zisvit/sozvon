@@ -1141,7 +1141,15 @@ function initSettings() {
   syncGuestProfileUI();
   document.getElementById('guestProfileSave')?.addEventListener('click', () => {
     const name = String(document.getElementById('guestNameSettings')?.value || '').trim().replace(/\s+/g,' ').slice(0, 32);
-    if (name) { try { setProfile({ name }); } catch {} if (nameInput && !nameInput.value) nameInput.value = name; try { engine?.sendProfile?.(); } catch {} toast('Профиль сохранён', 'ok'); }
+    if (name) {
+      try { setProfile({ name }); } catch {}
+      if (nameInput) nameInput.value = name;
+      if (engine) engine.guestName = name;
+      try { engine?.sendProfile?.(); } catch {}
+      toast('Профиль сохранён', 'ok');
+    } else {
+      toast('Введите имя', 'error');
+    }
     syncGuestProfileUI();
   });
   const avInput = document.getElementById('guestAvatarFileSettings');
