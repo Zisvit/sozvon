@@ -380,7 +380,15 @@ async function loadOpenRooms() {
     const { res, data } = await api('/api/rooms/open');
     const rooms = (res.ok && data && Array.isArray(data.rooms)) ? data.rooms : [];
     list.replaceChildren();
-    if (!rooms.length) { block.hidden = true; return; }
+    if (!rooms.length) {
+      block.hidden = false;
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'Сейчас нет открытых комнат. Попросите ссылку у хоста.';
+      list.appendChild(empty);
+      if (needsRoomSelection && joinSubmit) { joinSubmit.disabled = true; joinSubmit.textContent = 'Нет открытых комнат'; }
+      return;
+    }
     block.hidden = false;
     for (const room of rooms) {
       const btn = document.createElement('button');
@@ -399,6 +407,7 @@ async function loadOpenRooms() {
     }
   } catch {
     block.hidden = true;
+    if (needsRoomSelection && joinSubmit) { joinSubmit.disabled = true; joinSubmit.textContent = 'Не удалось загрузить комнаты'; }
   }
 }
 
@@ -1005,11 +1014,16 @@ token = parseToken();
 openRoomId = parseOpenRoomId();
 const isPublicJoin = !token && (location.pathname.endsWith('/join'));
 const isOpenJoin = !token && !!openRoomId;
+const needsRoomSelection = !token && !openRoomId;
 // Prefill remembered nickname
 try {
   const saved = (getProfile().name || '').trim();
   if (saved && nameInput && !nameInput.value) nameInput.value = saved;
 } catch {}
+if (needsRoomSelection && joinSubmit) {
+  joinSubmit.disabled = true;
+  joinSubmit.textContent = 'Выберите открытую комнату';
+}
 function hasGuestResume() {
   try {
     const key = token || openRoomId;
