@@ -3786,3 +3786,90 @@ html[data-season="autumn"] .bg-scene__aurora{
 }
 html[data-season="spring"] .garland__wire{ filter: drop-shadow(0 0 6px rgba(255,170,210,.15)); }
 html[data-season="autumn"] .garland__wire{ filter: drop-shadow(0 0 6px rgba(255,170,90,.15)); }
+
+/* ===== Mobile polish (2026-12) ===== */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.topbar { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+.toast { bottom: max(14px, calc(14px + env(safe-area-inset-bottom, 0px))); }
+.screen-preview-float { right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, calc(12px + env(safe-area-inset-bottom, 0px))); }
+@media (max-width: 700px) { .screen-preview-float { width: min(220px, 46vw); } }
+
+/* iOS: prevent input focus zoom */
+@media (max-width: 680px) {
+  .chat-input, .field__control input, .field__control select, .field__control textarea,
+  .screen-settings__select, .copyrow__input, .limit-picker__select, #profileNameInput { font-size: 16px !important; }
+}
+
+/* chat form: 3 controls must fit phones */
+.chat-form { display: flex !important; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.chat-attach { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
+.chat-send { min-height: 44px; }
+@media (max-width: 520px) {
+  .chat-form { flex-wrap: wrap; gap: 8px; }
+  .chat-form .chat-input { order: 1; flex: 1 1 100%; width: 100%; min-width: 0; }
+  .chat-form .chat-attach { order: 2; }
+  .chat-form .chat-send { order: 3; flex: 1 1 auto; }
+}
+
+/* screen share controls */
+.screen-share-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.screen-share-btn, .screen-settings-btn, .screen-preview-btn { min-height: 44px; }
+@media (max-width: 520px) {
+  .screen-share-btn { flex: 1 1 100%; justify-content: center; }
+  .screen-settings-btn { flex: 0 0 48px; }
+  .screen-preview-btn { flex: 1 1 calc(100% - 56px); justify-content: center; }
+  .screen-settings__row { flex-direction: column; align-items: flex-start; }
+  .screen-settings__select { width: 100%; min-width: 0; }
+}
+
+/* topbar/garland spacing on phones */
+@media (max-width: 520px) {
+  .topbar { padding-top: 52px !important; gap: 8px 10px; }
+  .brand__name { font-size: 1rem; }
+  .brand__mark img, .brand__mark-img { width: 24px; height: 24px; }
+}
+@media (max-width: 420px) {
+  .topbar { padding-top: 48px !important; }
+  .topbar__actions { gap: 6px; }
+}
+
+/* room/guest pages: safe bottom + no horizontal overflow */
+.page--host .host-main, .page--guest .guest-main { padding-bottom: max(32px, calc(20px + env(safe-area-inset-bottom, 0px))); }
+.room-layout, .call-layout { padding-bottom: max(24px, calc(16px + env(safe-area-inset-bottom, 0px))); }
+@media (max-width: 680px) {
+  .host-main { padding-left: 12px; padding-right: 12px; }
+  .page--guest .guest-main { padding-left: 12px; padding-right: 12px; }
+  .room-layout, .call-layout { padding-left: 10px !important; padding-right: 10px !important; }
+}
+
+/* host actions overflow */
+.room-actions .btn--primary { flex-basis: 180px; }
+@media (max-width: 520px) {
+  .room-actions .btn--primary { flex-basis: 100%; }
+  .room-active__head { gap: 12px; }
+}
+
+/* modals */
+.modal { max-height: calc(100dvh - 16px - env(safe-area-inset-bottom, 0px)); margin: auto; }
+.modal__body { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 420px) {
+  .modal__actions { flex-direction: column; }
+  .modal__actions .btn { width: 100%; flex: none; }
+}
+
+/* banners/buttons */
+.banner--action { flex-wrap: wrap; gap: 10px; }
+.banner--action .btn { flex: 0 0 auto; }
+@media (max-width: 520px) {
+  .banner--action { align-items: flex-start; }
+  .banner--action .btn { width: 100%; }
+}
+
+@media (max-width: 360px) {
+  .tiles { grid-template-columns: 1fr; }
+  .net-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (pointer: coarse) {
+  .chat-attach, .chat-send, .screen-share-btn, .screen-settings-btn, .screen-preview-btn, .icon-btn, .btn--sm { min-height: 44px; }
+}
