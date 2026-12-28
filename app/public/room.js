@@ -1302,6 +1302,8 @@ profileSaveBtn?.addEventListener('click', () => {
   const name = String(profileNameInput?.value || '').trim().replace(/\s+/g,' ').slice(0,32);
   setProfile({ name });
   syncProfileUI();
+  try { engine.sendProfile?.(); } catch {}
+  try { tiles?.render?.(); } catch {}
   toast(name ? 'Профиль сохранён' : 'Никнейм очищен');
 });
 profileNameInput?.addEventListener('keydown', (e) => {
