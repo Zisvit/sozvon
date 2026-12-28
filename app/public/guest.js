@@ -1023,7 +1023,7 @@ if (!token && !isPublicJoin && !isOpenJoin) {
 } else if (hasGuestResume()) {
   // Auto-resume after hard reload (Ctrl+F5) to avoid dropping from the call.
   // Small delay lets server process the old WS close before we send guest.resume.
-  const savedName = (() => { try { return (getProfile().name || '').trim(); } catch { return ''; } })() || 'Гость';
+  const savedName = (() => { try { return (getProfile().name || '').trim().replace(/\s+/g,' ').slice(0,32); } catch { return ''; } })() || 'Гость';
   showWaiting(savedName);
   setWaitingError('');
   waitingStatus.textContent = 'Восстанавливаем подключение…';
@@ -1032,7 +1032,7 @@ if (!token && !isPublicJoin && !isOpenJoin) {
   showEntry({ clearError: true });
   if (isPublicJoin || isOpenJoin || !token) loadOpenRooms();
   try {
-    const saved = (getProfile().name || '').trim();
+    const saved = (getProfile().name || '').trim().replace(/\s+/g,' ').slice(0,32);
     if (saved && nameInput && !nameInput.value) nameInput.value = saved;
   } catch {}
 }
