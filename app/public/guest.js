@@ -802,6 +802,8 @@ function bindEngine(inst) {
 }
 
 function startJoinWithName(name, { manual = false } = {}) {
+  name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 32);
+  if (!name) { setJoinError('Введите имя'); nameInput?.focus(); return; }
   setJoinError('');
   if (manual) _autoRejoinTried = false;
   try { setProfile({ name }); } catch {}
