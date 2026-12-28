@@ -280,19 +280,22 @@ const DECLINED_COPY = {
   invalid_link: {
     title: 'Ссылка недействительна',
     text: 'Проверьте ссылку или попросите у Zisvit новую.',
-    retry: false,
+    retry: true,
+    retryLabel: 'Вернуться ко входу',
     icon: 'link',
   },
   full: {
     title: 'Комната заполнена',
     text: 'В комнате уже максимальное количество участников.',
-    retry: false,
+    retry: true,
+    retryLabel: 'Вернуться ко входу',
     icon: 'users',
   },
   busy: {
     title: 'Комната занята',
     text: 'Сейчас в комнате идёт другой вход. Попробуйте позже.',
-    retry: false,
+    retry: true,
+    retryLabel: 'Вернуться ко входу',
     icon: 'clock',
   },
   declined_by_host: {
@@ -310,7 +313,8 @@ const DECLINED_COPY = {
   room_closed: {
     title: 'Комната закрыта',
     text: 'Zisvit уже закрыл комнату.',
-    retry: false,
+    retry: true,
+    retryLabel: 'Вернуться ко входу',
     icon: 'lock',
   },
 };
@@ -327,19 +331,22 @@ const ENDED_COPY = {
   host_ended: {
     title: 'Zisvit завершил звонок',
     text: 'Звонок завершён Zisvit.',
-    retry: false,
+    retry: true,
+    retryLabel: 'Вернуться ко входу',
     icon: 'phoneOff',
   },
   host_timeout: {
     title: 'Zisvit отключился',
     text: 'Zisvit отключился, комната закрыта.',
-    retry: false,
+    retry: true,
+    retryLabel: 'Вернуться ко входу',
     icon: 'clock',
   },
   closed: {
     title: 'Комната закрыта',
     text: 'Комната больше недоступна.',
-    retry: false,
+    retry: true,
+    retryLabel: 'Вернуться ко входу',
     icon: 'lock',
   },
   resume_expired: {
