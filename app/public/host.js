@@ -323,8 +323,10 @@ async function handleRoomActionClick(e) {
   if (action === 'copy') {
     const link = btn.dataset.link || '';
     const copied = await copyText(link);
-    if (copied) { toast('Ссылка скопирована', 'ok'); announce('Ссылка скопирована'); }
-    else toast('Не удалось скопировать', 'error');
+    if (copied) {
+      toast('Ссылка скопирована', 'ok'); announce('Ссылка скопирована');
+      const prev = btn.textContent; btn.textContent = 'Скопировано'; setTimeout(() => { btn.textContent = prev; }, 1200);
+    } else toast('Не удалось скопировать', 'error');
     return;
   }
   if (action === 'toggle-open') {
