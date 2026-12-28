@@ -1140,7 +1140,7 @@ function initSettings() {
   // profile/avatar
   syncGuestProfileUI();
   document.getElementById('guestProfileSave')?.addEventListener('click', () => {
-    const name = String(document.getElementById('guestNameSettings')?.value || '').trim().slice(0, 40);
+    const name = String(document.getElementById('guestNameSettings')?.value || '').trim().replace(/\s+/g,' ').slice(0, 32);
     if (name) { try { setProfile({ name }); } catch {} if (nameInput && !nameInput.value) nameInput.value = name; try { engine?.sendProfile?.(); } catch {} toast('Профиль сохранён', 'ok'); }
     syncGuestProfileUI();
   });
