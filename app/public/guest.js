@@ -267,6 +267,7 @@ let chatTotal = 0;
 let chatKey = null;
 let chatKeyRaw = '';
 let chatEditId = null;
+let joinBusy = false;
 
 const CONN_COPY = {
   online: { tone: 'live', label: 'На связи', banner: false },
@@ -422,6 +423,7 @@ function setWaitingError(message) {
 }
 
 function showEntry({ clearError = true } = {}) {
+  joinBusy = false;
   inCall = false;
   entryView.hidden = false;
   waitingView.hidden = true;
@@ -811,8 +813,11 @@ function bindEngine(inst) {
 }
 
 function startJoinWithName(name, { manual = false } = {}) {
+  if (joinBusy) return;
   name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 32);
   if (!name) { setJoinError('Введите имя'); nameInput?.focus(); return; }
+  joinBusy = true;
+  setTimeout(() => { joinBusy = false; }, 1500);
   setJoinError('');
   if (manual) _autoRejoinTried = false;
   try { setProfile({ name }); } catch {}
