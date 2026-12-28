@@ -85,6 +85,16 @@ function templatePath(pathname) {
   return pathname;
 }
 
+function clientIp(req, config) {
+  if (config && config.trustProxy) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim().slice(0, 120) || 'unknown';
+    const real = req.headers['x-real-ip'];
+    if (typeof real === 'string' && real.trim()) return real.trim().slice(0, 120);
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
 export function createHttpHandler({ config, rooms, limiter, createLimiter = null, suggestionLimiter = null, suggestions = null, staticDir, projectRoot = null, logger = null }) {
   const base = config.basePath;
   const cookiePath = base || '/';
@@ -239,7 +249,8 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
     const args = [
       '-czf', '-',
       '--exclude=./.env', '--exclude=./.env.*', '--exclude=./node_modules',
-      '--exclude=./.git', '--exclude=*.log', '--exclude=*.pem', '--exclude=*.key',
+      '--exclude=./.git', '--exclude=./data', '--exclude=./backups',
+      '--exclude=*.log', '--exclude=*.pem', '--exclude=*.key', '--exclude=*.bak', '--exclude=*.tmp',
       '-C', projectRoot, '.',
     ];
     const child = spawn('tar', args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -353,7 +364,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         }
         const v = getVersionInfo();
         const roomList = typeof rooms.listRooms === 'function' ? rooms.listRooms() : [];
-        sendJson(res, 200, { ok: true, service: 'voice-call', version: v.version, commit: v.commit, rooms: roomList.length, sfu: !!config.livekitEnabled });
+        sendJson(res, 200, { ok: true, service: 'voice-call', version: v.version, rooms: roomList.length });
         return;
       }
 
@@ -449,7 +460,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
           sendJson(res, 403, { error: 'forbidden_origin' });
           return;
         }
-        const key = req.socket.remoteAddress || 'local';
+        const key = clientIp(req, config) || 'local';
         const gate = limiter.consume(key);
         if (!gate.allowed) {
           sendJson(res, 429, { error: 'rate_limited' }, { 'Retry-After': String(gate.retryAfterSec) });
@@ -598,7 +609,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
       if (pathname === '/api/suggestions') {
         if (!suggestions) { sendJson(res, 404, { error: 'not_found' }); return; }
         if (method === 'POST') {
-          const ip = req.socket.remoteAddress || 'unknown';
+          const ip = clientIp(req, config) || 'unknown';
           const limitRes = suggestionLimiter?.consume?.(ip) ?? { allowed: true };
           if (!limitRes.allowed) {
             const ra = limitRes.retryAfterSec || 60;
@@ -684,7 +695,7 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         const admin = isHost(req);
         let owner = getOwner(req);
         if (!admin) {
-          const key = `create:${req.socket.remoteAddress || 'local'}`;
+          const key = `create:${clientIp(req, config) || 'local'}`;
           const gate = (createLimiter || limiter).consume(key);
           if (!gate.allowed) {
             sendJson(res, 429, { error: 'rate_limited' }, { 'Retry-After': String(gate.retryAfterSec) });

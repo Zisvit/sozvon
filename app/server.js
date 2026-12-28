@@ -80,6 +80,15 @@ function wsOriginAllowed(req) {
     return false;
   }
 }
+function wsClientIp(req) {
+  if (config && config.trustProxy) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim().slice(0, 120) || 'unknown';
+    const real = req.headers['x-real-ip'];
+    if (typeof real === 'string' && real.trim()) return real.trim().slice(0, 120);
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
 function livekitTarget(pathname, search) {
   const p = pathname.replace(/^\/livekit/, '') || '/';
   return p + (search || '');
@@ -169,7 +178,7 @@ server.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
-  const ip = req.socket.remoteAddress || 'unknown';
+  const ip = wsClientIp(req);
   const total = wss.clients.size;
   if (total >= WS_MAX_TOTAL || wsIpCount(ip) >= WS_MAX_PER_IP) {
     socket.write('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 10\r\nConnection: close\r\n\r\n');

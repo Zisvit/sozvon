@@ -290,3 +290,55 @@ test('public can create one room, owner cookie limits to one, admin sees all roo
   const other = await request(base, 'GET', '/call/room?roomId=room_nope', { headers: { cookie: ownerCookie } });
   assert.equal(other.status, 302);
 });
+
+test('GET /api/rooms/open returns safe public summary without token/ownerId', async (t) => {
+  const { server, staticDir, rooms, config } = setup();
+  t.after(() => { server.close(); fs.rmSync(staticDir, { recursive: true, force: true }); });
+  const base = await listen(server);
+  const room = rooms.createRoom(4, { open: true });
+  const res = await request(base, 'GET', '/call/api/rooms/open');
+  assert.equal(res.status, 200);
+  assert.equal(res.json.ok, true);
+  assert.equal(res.json.rooms.length, 1);
+  const r = res.json.rooms[0];
+  assert.equal(r.roomId, room.id);
+  assert.equal(r.open, true);
+  assert.equal(r.participantCount, 1);
+  assert.equal(r.totalParticipants, 1);
+  assert.equal(r.maxParticipants, 4);
+  assert.equal(r.hostOnline, false);
+  assert.equal('token' in r, false);
+  assert.equal('url' in r, false);
+  assert.equal('path' in r, false);
+  assert.equal('ownerId' in r, false);
+  assert.equal('participants' in r, false);
+  assert.equal('pending' in r, false);
+});
+
+test('GET /api/source.tar.gz excludes data/state secrets (host only)', async (t) => {
+  const config = loadConfig(BASE_ENV);
+  const rooms = new RoomManager({ config });
+  const limiter = new LoginRateLimiter({ max: 20, windowMs: 60_000 });
+  const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-call-static-'));
+  fs.writeFileSync(path.join(staticDir, 'host.html'), '<html>{{BASE}}</html>');
+  const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-call-src-'));
+  fs.mkdirSync(path.join(projectRoot, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(projectRoot, 'data', 'state.json'), '{"rooms":[{"token":"SECRET"}]}');
+  fs.writeFileSync(path.join(projectRoot, 'README.md'), 'ok');
+  fs.writeFileSync(path.join(projectRoot, '.env'), 'HOST_PASSWORD=secret');
+  const handler = createHttpHandler({ config, rooms, limiter, staticDir, projectRoot });
+  const server = http.createServer(handler);
+  t.after(() => { server.close(); fs.rmSync(staticDir, { recursive: true, force: true }); fs.rmSync(projectRoot, { recursive: true, force: true }); });
+  const base = await listen(server);
+  const noAuth = await fetch(base + '/call/api/source.tar.gz');
+  assert.equal(noAuth.status, 401);
+  const hostCookie = `vc_host=${signSession(config.sessionSecret, { role: 'host', ttlMs: 60000 })}`;
+  const res = await fetch(base + '/call/api/source.tar.gz', { headers: { cookie: hostCookie } });
+  assert.equal(res.status, 200);
+  const buf = Buffer.from(await res.arrayBuffer());
+  const { execSync } = await import('node:child_process');
+  const list = execSync('tar -tzf -', { input: buf }).toString('utf8');
+  assert.match(list, /README\.md/);
+  assert.doesNotMatch(list, /(^|\/)\.env(\n|$)/);
+  assert.doesNotMatch(list, /data\/state\.json/);
+});

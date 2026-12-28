@@ -84,6 +84,7 @@ export function loadConfig(env = process.env) {
   const maintenanceFile = String(env.MAINTENANCE_FILE ?? './data/maintenance.on').trim();
   const maintenanceMode = String(env.MAINTENANCE_MODE ?? '').trim() === '1' || String(env.MAINTENANCE_MODE ?? '').trim().toLowerCase() === 'true';
   const sourceRepoUrl = String(env.SOURCE_REPO_URL ?? '').trim() || 'https://github.com/Zisvit/sozvon';
+  const trustProxy = String(env.TRUST_PROXY ?? '').trim() === '1' || String(env.TRUST_PROXY ?? '').trim().toLowerCase() === 'true';
   return {
     hostPassword,
     sessionSecret,
@@ -113,5 +114,6 @@ export function loadConfig(env = process.env) {
     maintenanceFile,
     maintenanceMode,
     sourceRepoUrl,
+    trustProxy,
   };
 }

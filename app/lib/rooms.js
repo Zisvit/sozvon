@@ -161,7 +161,8 @@ export class RoomManager {
           return;
         }
       }
-      fs.mkdirSync(path.dirname(this.stateFile), { recursive: true });
+      fs.mkdirSync(path.dirname(this.stateFile), { recursive: true, mode: 0o700 });
+      try { fs.chmodSync(path.dirname(this.stateFile), 0o700); } catch {}
       const data = {
         version: 1,
         savedAt: Date.now(),
@@ -210,8 +211,10 @@ export class RoomManager {
       try {
         if (fs.existsSync(this.stateFile)) fs.copyFileSync(this.stateFile, bak);
       } catch {}
-      fs.writeFileSync(tmp, payload);
+      fs.writeFileSync(tmp, payload, { mode: 0o600 });
       fs.renameSync(tmp, this.stateFile);
+      try { fs.chmodSync(this.stateFile, 0o600); } catch {}
+      try { fs.chmodSync(bak, 0o600); } catch {}
     } catch (err) {
       this.log(`state save failed: ${err?.message || err}`);
     }
@@ -323,7 +326,7 @@ export class RoomManager {
   }
 
   listOpenRooms() {
-    return [...this.rooms.values()].filter((r) => r.open).map((r) => this.roomSummary(r));
+    return [...this.rooms.values()].filter((r) => r.open).map((r) => this.publicRoomSummary(r));
   }
 
   _hostSockets(room) {
@@ -353,6 +356,7 @@ export class RoomManager {
       { id: 'host', name: 'Zisvit', role: 'host', online: !!room.host.online },
       ...[...room.participants.values()].map((p) => ({ id: p.id, name: p.name, role: 'guest', online: !!p.client })),
     ];
+    const totalParticipants = 1 + room.participants.size;
     return {
       active: true,
       roomId: room.id,
@@ -360,7 +364,8 @@ export class RoomManager {
       path: `${this.config.basePath}/j/${room.token}`,
       createdAt: room.createdAt,
       approvedGuests: room.participants.size,
-      totalParticipants: 1 + room.participants.size,
+      totalParticipants,
+      participantCount: totalParticipants,
       pending: room.pending.size,
       maxParticipants: room.maxParticipants,
       hostOnline: room.host.online,
@@ -368,6 +373,22 @@ export class RoomManager {
       open: !!room.open,
       ownerId: room.ownerId ? String(room.ownerId).slice(0, 8) : null,
       participants,
+    };
+  }
+
+  publicRoomSummary(room) {
+    const totalParticipants = 1 + room.participants.size;
+    return {
+      active: true,
+      roomId: room.id,
+      createdAt: room.createdAt,
+      approvedGuests: room.participants.size,
+      totalParticipants,
+      participantCount: totalParticipants,
+      maxParticipants: room.maxParticipants,
+      hostOnline: !!room.host.online,
+      persistent: !!room.persistent,
+      open: !!room.open,
     };
   }
 
