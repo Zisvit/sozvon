@@ -1302,6 +1302,7 @@ profileSaveBtn?.addEventListener('click', () => {
   const name = String(profileNameInput?.value || '').trim().replace(/\s+/g,' ').slice(0,32);
   setProfile({ name });
   syncProfileUI();
+  try { if (engine) { if (engine.self) engine.self.name = name || (engine.role === 'host' ? 'Zisvit' : (engine.self.name || 'Гость')); if (engine.role === 'guest' && name) engine.guestName = name; } } catch {}
   try { engine.sendProfile?.(); } catch {}
   try { tiles?.render?.(); } catch {}
   toast(name ? 'Профиль сохранён' : 'Никнейм очищен');

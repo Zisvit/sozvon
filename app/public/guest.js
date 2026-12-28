@@ -1146,7 +1146,7 @@ function initSettings() {
     if (name) {
       try { setProfile({ name }); } catch {}
       if (nameInput) nameInput.value = name;
-      if (engine) engine.guestName = name;
+      if (engine) { engine.guestName = name; if (engine.self) engine.self.name = name; }
       try { engine?.sendProfile?.(); } catch {}
       toast('Профиль сохранён', 'ok');
     } else {
