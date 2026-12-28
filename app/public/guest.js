@@ -279,7 +279,7 @@ const CONN_COPY = {
 const DECLINED_COPY = {
   invalid_link: {
     title: 'Ссылка недействительна',
-    text: 'Проверьте ссылку или попросите у Zisvit новую.',
+    text: 'Проверьте ссылку или попросите у хоста новую.',
     retry: true,
     retryLabel: 'Вернуться ко входу',
     icon: 'link',
@@ -300,19 +300,19 @@ const DECLINED_COPY = {
   },
   declined_by_host: {
     title: 'Заявка отклонена',
-    text: 'Zisvit отклонил заявку. Можно попробовать ещё раз.',
+    text: 'Хост отклонил заявку. Можно попробовать ещё раз.',
     retry: true,
     icon: 'x',
   },
   timeout: {
-    title: 'Zisvit не ответил',
+    title: 'Хост не ответил',
     text: 'Заявка истекла. Можно попробовать снова.',
     retry: true,
     icon: 'clock',
   },
   room_closed: {
     title: 'Комната закрыта',
-    text: 'Zisvit уже закрыл комнату.',
+    text: 'Хост уже закрыл комнату.',
     retry: true,
     retryLabel: 'Вернуться ко входу',
     icon: 'lock',
@@ -323,21 +323,21 @@ const ENDED_COPY = {
   kicked: {
     eyebrow: 'Доступ закрыт',
     title: 'Вас исключили из звонка',
-    text: 'Zisvit исключил вас из звонка.',
+    text: 'Хост исключил вас из звонка.',
     retry: true,
     retryLabel: 'Вернуться ко входу',
     icon: 'userMinus',
   },
   host_ended: {
-    title: 'Zisvit завершил звонок',
-    text: 'Звонок завершён Zisvit.',
+    title: 'Хост завершил звонок',
+    text: 'Звонок завершён хостом.',
     retry: true,
     retryLabel: 'Вернуться ко входу',
     icon: 'phoneOff',
   },
   host_timeout: {
-    title: 'Zisvit отключился',
-    text: 'Zisvit отключился, комната закрыта.',
+    title: 'Хост отключился',
+    text: 'Хост отключился, комната закрыта.',
     retry: true,
     retryLabel: 'Вернуться ко входу',
     icon: 'clock',
@@ -443,7 +443,7 @@ function showEntry({ clearError = true } = {}) {
   setWaitingError('');
 }
 
-function showWaiting(name, { statusText = 'Отправляем заявку Zisvit…' } = {}) {
+function showWaiting(name, { statusText = 'Отправляем заявку хосту…' } = {}) {
   inCall = false;
   entryView.hidden = true;
   waitingView.hidden = false;
@@ -498,7 +498,7 @@ function showEnded({ eyebrow = 'Звонок завершён', title, text, ret
 function showDeclined(detail) {
   const copy = DECLINED_COPY[detail.reason] || {
     title: 'Не удалось войти',
-    text: detail.message || 'Zisvit не впустил вас в комнату.',
+    text: detail.message || 'Хост не впустил вас в комнату.',
     retry: false,
     icon: 'x',
   };
@@ -560,7 +560,7 @@ function updateHostPresence(online) {
   hostPresence.classList.toggle('badge--warn', !online);
   hostPresence.replaceChildren(
     h('span', { class: 'dot' }),
-    document.createTextNode(online ? 'Zisvit на связи' : 'Zisvit не на связи'),
+    document.createTextNode(online ? 'Хост на связи' : 'Хост не на связи'),
   );
 }
 
@@ -712,9 +712,9 @@ function bindEngine(inst) {
         handleConnection(detail || {});
         break;
       case 'join-pending':
-        waitingStatus.textContent = 'Zisvit уже видит заявку';
+        waitingStatus.textContent = 'Хост уже видит заявку';
         setWaitingError('');
-        announce('Заявка отправлена. Ждём ответа Zisvit.');
+        announce('Заявка отправлена. Ждём ответа хоста.');
         break;
       case 'join-error': {
         const text = detail.code === 'INVALID_NAME'
@@ -754,11 +754,11 @@ function bindEngine(inst) {
         break;
       case 'host-online':
         updateHostPresence(true);
-        announce('Zisvit на связи');
+        announce('Хост на связи');
         break;
       case 'host-offline':
         updateHostPresence(false);
-        announce('Zisvit не на связи');
+        announce('Хост не на связи');
         break;
       case 'audio':
         audioBanner.hidden = !detail.blocked;
@@ -848,8 +848,8 @@ function startJoinWithName(name, { manual = false } = {}) {
   });
   fileShare.bind($('#fileInput'), $('#fileAttachBtn'), $('.chat-card'));
   const openJoin = !!(openRoomId && !token);
-  showWaiting(name, { statusText: openJoin ? 'Подключаемся к открытой комнате…' : 'Отправляем заявку Zisvit…' });
-  announce(openJoin ? 'Подключаемся к открытой комнате…' : 'Заявка отправлена. Ждём ответа Zisvit.');
+  showWaiting(name, { statusText: openJoin ? 'Подключаемся к открытой комнате…' : 'Отправляем заявку хосту…' });
+  announce(openJoin ? 'Подключаемся к открытой комнате…' : 'Заявка отправлена. Ждём ответа хоста.');
   try {
     inst.startGuest();
   } catch (err) {
