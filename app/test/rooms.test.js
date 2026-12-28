@@ -67,6 +67,31 @@ test('hostAttach requires authentication and sends NO_ROOM when empty', () => {
   assert.equal(host.last('room.state').iceServers.length, 2);
 });
 
+test('demoted host observer cannot perform host actions', () => {
+  const rooms = makeRooms();
+  const room = rooms.createRoom();
+  const host1 = makeClient(true);
+  rooms.hostAttach(host1);
+  const guest = makeClient();
+  rooms.guestJoin(guest, { token: room.token, name: 'Гость' });
+  const requestId = host1.last('join.request').requestId;
+  rooms.hostDecide(host1, { requestId, accept: true });
+  const guestId = guest.last('join.accepted').selfId;
+
+  const host2 = makeClient(true);
+  rooms.hostAttach(host2, room.id); // demotes host1 to observer
+  assert.equal(host1.last('host.mode').mode, 'observer');
+  assert.equal(host2.last('host.mode').mode, 'primary');
+
+  // observer cannot kick/end/decide
+  assert.throws(() => rooms.hostKick(host1, { peerId: guestId }), (e) => e.code === 'FORBIDDEN');
+  assert.throws(() => rooms.hostEnd(host1), (e) => e.code === 'FORBIDDEN');
+
+  // primary still can
+  rooms.hostKick(host2, { peerId: guestId });
+  assert.equal(rooms.getRoomById(room.id).participants.size, 0);
+});
+
 test('guest join -> host approve -> signal -> kick', () => {
   const rooms = makeRooms();
   const room = rooms.createRoom();

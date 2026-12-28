@@ -484,7 +484,7 @@ export class RoomManager {
   assertHost(client) {
     const m = this.meta.get(client);
     const room = m?.roomId ? this.rooms.get(m.roomId) : null;
-    if (!room || !m || m.role !== 'host' || !this._isHostSocket(room, client)) {
+    if (!room || !m || m.role !== 'host' || m.observer || !this._isHostSocket(room, client)) {
       throw new RoomError('FORBIDDEN', 'Недостаточно прав');
     }
     return room;
