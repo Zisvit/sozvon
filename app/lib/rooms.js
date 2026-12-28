@@ -1005,7 +1005,10 @@ export class RoomManager {
       const p = room.participants.get(m.peerId);
       if (!p || p.client !== client) throw new RoomError('FORBIDDEN', 'Недостаточно прав');
       if (avatar !== undefined) p.avatar = avatar;
-      if (name) p.name = name.trim().slice(0, 40) || p.name;
+      if (typeof name === 'string') {
+        const nn = normalizeGuestName(name);
+        if (nn.ok) p.name = nn.value;
+      }
       this.broadcastRoom(room, { type: 'peer.updated', peer: this.guestPublic(p) });
       this.sendHostState(room);
       return;
