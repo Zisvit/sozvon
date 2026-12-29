@@ -4930,3 +4930,9 @@ body.page--room, body.page--guest { overflow-x: hidden !important; }
   .tile:not(.tile--self):not(.tile--has-video){min-height:140px}
   .topbar__actions .icon-btn{width:38px;height:38px}
 }
+@media (max-width: 640px){
+  .stage__head{margin-bottom:6px !important;gap:6px}
+  .stage__head .room-title{margin:0 !important;font-size:1rem;line-height:1.15}
+  .stage__head #roomMeta{margin:2px 0 0 !important;line-height:1.25}
+  .stage__head > div:first-child{display:flex;flex-direction:column;gap:2px}
+}
