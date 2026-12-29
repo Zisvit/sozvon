@@ -385,6 +385,10 @@ export function applyBackground(bg = getBackground()) {
   body?.style.removeProperty('background-position');
   body?.style.removeProperty('background-attachment');
   body?.style.removeProperty('background-repeat');
+  const sky = document.querySelector('.bg-scene__sky');
+  sky?.style.removeProperty('background-image');
+  sky?.style.removeProperty('background-size');
+  sky?.style.removeProperty('background-position');
   if (type === 'color' && b.value) {
     root.style.setProperty('--custom-bg-color', b.value);
     body?.style.setProperty('background-color', b.value, 'important');
@@ -397,9 +401,15 @@ export function applyBackground(bg = getBackground()) {
     body?.style.setProperty('background-position', 'center', 'important');
     body?.style.setProperty('background-attachment', 'fixed', 'important');
   } else if (type === 'gradient' && b.value) {
+    // Keep scene layers visible/animated; apply preset gradient to sky layer.
     body?.style.setProperty('background-image', b.value, 'important');
     body?.style.setProperty('background-size', 'cover', 'important');
     body?.style.setProperty('background-attachment', 'fixed', 'important');
+    if (sky) {
+      sky.style.setProperty('background-image', b.value, 'important');
+      sky.style.setProperty('background-size', 'cover', 'important');
+      sky.style.setProperty('background-position', 'center', 'important');
+    }
   }
   return { type, value: b.value || '' };
 }

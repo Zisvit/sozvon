@@ -3015,13 +3015,8 @@ html[data-bg="image"] .bg-scene__stars,
 html[data-bg="image"] .bg-scene__aurora,
 html[data-bg="image"] .bg-scene__glow,
 html[data-bg="image"] .bg-scene__orbs,
-html[data-bg="image"] .bg-scene__horizon,
-html[data-bg="gradient"] .bg-scene__sky,
-html[data-bg="gradient"] .bg-scene__stars,
-html[data-bg="gradient"] .bg-scene__aurora,
-html[data-bg="gradient"] .bg-scene__glow,
-html[data-bg="gradient"] .bg-scene__orbs,
-html[data-bg="gradient"] .bg-scene__horizon{display:none !important}
+html[data-bg="image"] .bg-scene__horizon{display:none !important}
+/* gradient presets keep the scene alive (motion), gradient is applied to sky via JS */
 html[data-bg="color"] .bg-scene__noise,
 html[data-bg="image"] .bg-scene__noise,
 html[data-bg="gradient"] .bg-scene__noise{opacity:.03}
@@ -4488,13 +4483,11 @@ img, svg, video, canvas { max-width: 100%; }
   .bg-scene::after{ filter: blur(16px); }
 }
 
-/* Keep custom static backgrounds clean */
+/* Keep custom static backgrounds clean (color/image). Gradient presets stay alive. */
 html[data-bg="color"] .bg-scene::before,
 html[data-bg="color"] .bg-scene::after,
 html[data-bg="image"] .bg-scene::before,
-html[data-bg="image"] .bg-scene::after,
-html[data-bg="gradient"] .bg-scene::before,
-html[data-bg="gradient"] .bg-scene::after { display:none !important; }
+html[data-bg="image"] .bg-scene::after { display:none !important; }
 
 /* Lite / reduced motion safety */
 html[data-lite="1"] .bg-scene::before,
@@ -4619,11 +4612,7 @@ html[data-bg="color"] .bg-scene__orbs::after,
 html[data-bg="image"] .bg-scene__stars::before,
 html[data-bg="image"] .bg-scene__stars::after,
 html[data-bg="image"] .bg-scene__orbs::before,
-html[data-bg="image"] .bg-scene__orbs::after,
-html[data-bg="gradient"] .bg-scene__stars::before,
-html[data-bg="gradient"] .bg-scene__stars::after,
-html[data-bg="gradient"] .bg-scene__orbs::before,
-html[data-bg="gradient"] .bg-scene__orbs::after { display:none !important; }
+html[data-bg="image"] .bg-scene__orbs::after { display:none !important; }
 .bg-scene__orbs{ animation: orbs-hue 22s ease-in-out infinite alternate; }
 @keyframes orbs-hue { 0%{filter:hue-rotate(0deg) saturate(100%)} 50%{filter:hue-rotate(20deg) saturate(125%)} 100%{filter:hue-rotate(-14deg) saturate(110%)} }
 @media (prefers-reduced-motion: reduce) { .bg-scene__orbs{ animation:none !important; } }
