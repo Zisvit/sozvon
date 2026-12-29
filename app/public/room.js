@@ -321,27 +321,6 @@ function stopNetStats() {
   if (netStatsTimer) { clearInterval(netStatsTimer); netStatsTimer = null; }
 }
 
-$('#copyDiagBtn')?.addEventListener('click', async () => {
-  try {
-    const stats = await engine?.getNetworkStats?.();
-    const report = {
-      v: document.querySelector('meta[name="theme-color"]') ? (window.__APP_VER__ || '') : '',
-      ts: new Date().toISOString(),
-      role: 'host',
-      room: actualRoomId || '',
-      conn: engine?.connState || '',
-      inCall: !!engine?.inCall,
-      peers: engine?.peers?.size || 0,
-      sfu: !!engine?.sfuMode,
-      ice: engine?.iceTransportPolicy || '',
-      relayFallback: !!engine?._relayFallback,
-      ua: navigator.userAgent,
-      stats,
-    };
-    await copyText(JSON.stringify(report, null, 2));
-    toast('Диагностика скопирована', 'ok');
-  } catch { toast('Не удалось скопировать диагностику', 'error'); }
-});
 
 let tiles = null;
 let fileShare = null;

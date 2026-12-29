@@ -260,26 +260,6 @@ function startNetStats() {
   netStatsTimer = setInterval(pollNetQuality, 2500);
 }
 
-document.getElementById('copyDiagBtn')?.addEventListener('click', async () => {
-  try {
-    const stats = await engine?.getNetworkStats?.();
-    const report = {
-      ts: new Date().toISOString(),
-      role: 'guest',
-      room: roomId || '',
-      conn: engine?.connState || '',
-      inCall: !!engine?.inCall,
-      peers: engine?.peers?.size || 0,
-      sfu: !!engine?.sfuMode,
-      ice: engine?.iceTransportPolicy || '',
-      relayFallback: !!engine?._relayFallback,
-      ua: navigator.userAgent,
-      stats,
-    };
-    await copyTextSafe(JSON.stringify(report, null, 2));
-    toast('Диагностика скопирована', 'ok');
-  } catch { toast('Не удалось скопировать диагностику', 'error'); }
-});
 function stopNetStats() {
   if (netStatsTimer) { clearInterval(netStatsTimer); netStatsTimer = null; }
 }
