@@ -4884,3 +4884,15 @@ html:not(.layout-edit) .layout-hidden-block{ display:none !important; }
 html.layout-edit .topbar,
 html.layout-edit .topbar__actions,
 html.layout-edit .topbar__inner { overflow: visible !important; }
+
+/* Hide page scrollbar in rooms (keep scroll usable) */
+body.page--room,
+body.page--guest {
+  scrollbar-width: none;
+}
+body.page--room::-webkit-scrollbar,
+body.page--guest::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
