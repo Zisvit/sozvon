@@ -282,6 +282,11 @@ function renderNetQuality(stats) {
   setMetric('#mLoss', stats?.lossPct, 'loss', (v) => `${Math.round(v * 10) / 10}%`);
   setMetric('#mIn', stats?.inKbps, 'bitrate', fmtKbps);
   setMetric('#mOut', stats?.outKbps, 'bitrate', fmtKbps);
+  const mPath = $('#mPath');
+  if (mPath) {
+    const map = { direct:'DIRECT', relay:'TURN', mixed:'MIXED', sfu:'SFU', unknown:'?' };
+    mPath.textContent = map[stats?.path] || '—';
+  }
   const fmtD = (v, suf='') => (typeof v === 'number' && Number.isFinite(v) ? `${Math.round(v*10)/10}${suf}` : '—');
   const detail = [
     `PING ${fmtD(stats?.rttMs,' ms')}`,
@@ -315,6 +320,28 @@ function startNetStats() {
 function stopNetStats() {
   if (netStatsTimer) { clearInterval(netStatsTimer); netStatsTimer = null; }
 }
+
+$('#copyDiagBtn')?.addEventListener('click', async () => {
+  try {
+    const stats = await engine?.getNetworkStats?.();
+    const report = {
+      v: document.querySelector('meta[name="theme-color"]') ? (window.__APP_VER__ || '') : '',
+      ts: new Date().toISOString(),
+      role: 'host',
+      room: actualRoomId || '',
+      conn: engine?.connState || '',
+      inCall: !!engine?.inCall,
+      peers: engine?.peers?.size || 0,
+      sfu: !!engine?.sfuMode,
+      ice: engine?.iceTransportPolicy || '',
+      relayFallback: !!engine?._relayFallback,
+      ua: navigator.userAgent,
+      stats,
+    };
+    await copyText(JSON.stringify(report, null, 2));
+    toast('Диагностика скопирована', 'ok');
+  } catch { toast('Не удалось скопировать диагностику', 'error'); }
+});
 
 let tiles = null;
 let fileShare = null;

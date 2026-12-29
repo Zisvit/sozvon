@@ -1,6 +1,6 @@
 {
   "name": "voice-call",
-  "version": "1.4.16",
+  "version": "1.4.17",
   "private": true,
   "type": "module",
   "description": "Self-hosted voice conference with WebRTC mesh, host approval and coturn fallback",

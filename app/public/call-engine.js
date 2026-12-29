@@ -49,6 +49,9 @@ export class CallEngine {
     this.wsRttMs = null;
     this._netBound = false;
     this._peerDiscTimers = new Map();
+    this._noInboundSince = 0;
+    this._lastInboundPackets = 0;
+    this._watchdogLastKick = 0;
 
     this.phase = role === 'host' ? 'host' : 'idle';
     this.inCall = false;
@@ -516,6 +519,10 @@ export class CallEngine {
     const ice = pc.iceConnectionState;
     if (st === 'failed' || ice === 'failed' || st === 'disconnected' || ice === 'disconnected') {
       if (this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 150);
+      return;
+    }
+    if (reason === 'watchdog' && this.isInitiator(peer.id) && (st === 'connected' || st === 'connecting' || st === 'new')) {
+      this.scheduleRestart(peer, pc, 100, true);
     }
   }
 
@@ -1632,7 +1639,7 @@ export class CallEngine {
     if (t) { try { clearTimeout(t); } catch {} this._peerDiscTimers.delete(peerId); }
   }
 
-  scheduleRestart(peer, pc, delay = 1500) {
+  scheduleRestart(peer, pc, delay = 1500, force = false) {
     if (!peer) return;
     if (pc && peer.pc !== pc) return;
     if (peer.restartTimer) return;
@@ -1646,8 +1653,9 @@ export class CallEngine {
       }
       const st = cur.connectionState;
       const ice = cur.iceConnectionState;
-      if (st === 'connected' || st === 'closed') return;
-      if (st !== 'failed' && st !== 'disconnected' && ice !== 'failed' && ice !== 'disconnected') return;
+      if (st === 'closed') return;
+      if (!force && (st === 'connected' || st === 'completed')) return;
+      if (!force && st !== 'failed' && st !== 'disconnected' && ice !== 'failed' && ice !== 'disconnected') return;
       if ((st === 'failed' || ice === 'failed') && this.iceTransportPolicyPref !== 'relay' && !this._relayFallback) {
         this._iceFailCount = (this._iceFailCount || 0) + 1;
         if (this._iceFailCount >= 2) {
@@ -2046,9 +2054,12 @@ export class CallEngine {
       } catch { /* ignore */ }
     }
 
+    let pathType = null; // direct | relay | mixed | unknown
     for (const pc of pcs) {
       try {
         const stats = await pc.getStats();
+        const byId = new Map();
+        stats.forEach((r) => { if (r && r.id) byId.set(r.id, r); });
         stats.forEach((report) => {
           if (report.type === 'candidate-pair' && (report.nominated || report.selected || report.state === 'succeeded')) {
             const rtt = typeof report.currentRoundTripTime === 'number'
@@ -2060,17 +2071,20 @@ export class CallEngine {
               const ms = Math.round(rtt * 1000);
               rttMs = rttMs == null ? ms : Math.max(rttMs, ms);
             }
+            const local = byId.get(report.localCandidateId);
+            const remote = byId.get(report.remoteCandidateId);
+            const lType = local?.candidateType || local?.type || null;
+            const rType = remote?.candidateType || remote?.type || null;
+            const isRelay = lType === 'relay' || rType === 'relay';
+            const candType = isRelay ? 'relay' : ((lType || rType) ? 'direct' : null);
+            if (candType) {
+              if (!pathType) pathType = candType;
+              else if (pathType !== candType) pathType = 'mixed';
+            }
           }
           if (report.type === 'remote-inbound-rtp' && typeof report.roundTripTime === 'number' && Number.isFinite(report.roundTripTime)) {
             const ms = Math.round(report.roundTripTime * 1000);
             rttMs = rttMs == null ? ms : Math.max(rttMs, ms);
-          }
-          if (report.type === 'remote-inbound-rtp' && typeof report.fractionLost === 'number' && Number.isFinite(report.fractionLost)) {
-            // fractionLost is 0..1 over recent interval (sender-side view)
-            const pct = Math.max(0, Math.min(1, report.fractionLost)) * 100;
-            // keep as hint via global; we'll prefer windowed inbound loss when available
-            if (typeof window !== 'undefined') { /* noop */ }
-            report._fractionLostPct = pct;
           }
           if (report.type === 'inbound-rtp' && !report.isRemote) {
             if (typeof report.packetsLost === 'number') packetsLost += Math.max(0, report.packetsLost);
@@ -2126,7 +2140,37 @@ export class CallEngine {
     else if (rttMs > 220 || (lossPct != null && lossPct > 3) || (jitterMs != null && jitterMs > 50)) quality = 'ok';
 
     const peers = pcs.length || (this.sfuMode ? (this.peers?.size || 0) : 0);
-    return { rttMs, jitterMs, lossPct: lossPct == null ? null : Math.round(lossPct * 10) / 10, inKbps, outKbps, packetsLost, packetsReceived, quality, peers, source, lossWindowTotal, lossWindowLost };
+    const path = this.sfuMode ? 'sfu' : (pathType || (this._relayFallback || this.iceTransportPolicy === 'relay' ? 'relay' : (pcs.length ? 'unknown' : null)));
+
+    // Watchdog: connected-ish but no inbound RTP growth for long time.
+    try {
+      const hasPeers = peers > 0;
+      const anyConnected = this.sfuMode ? hasPeers : [...this.peers.values()].some((p) => p.pc && (p.pc.connectionState === 'connected' || p.pc.iceConnectionState === 'connected' || p.pc.iceConnectionState === 'completed'));
+      const grew = packetsReceived > (this._lastInboundPackets || 0);
+      this._lastInboundPackets = packetsReceived;
+      if (!hasPeers || !this.inCall || !anyConnected) {
+        this._noInboundSince = 0;
+      } else if (grew) {
+        this._noInboundSince = 0;
+      } else {
+        if (!this._noInboundSince) this._noInboundSince = now;
+        const silentMs = now - this._noInboundSince;
+        if (silentMs > 18000 && (now - (this._watchdogLastKick || 0) > 20000)) {
+          this._watchdogLastKick = now;
+          this._noInboundSince = now;
+          this.emit('status', { level: 'bad', text: 'Соединение есть, но звук не идёт — пробую восстановить…' });
+          if (this.sfuMode) {
+            try { this.sfu?.restart?.(); } catch {}
+          } else {
+            for (const peer of this.peers.values()) this.maybeRestartPeer(peer, 'watchdog');
+            // if still no relay fallback, allow one escalation
+            if (!this._relayFallback && this.iceTransportPolicyPref !== 'relay') this._iceFailCount = Math.max(this._iceFailCount || 0, 1);
+          }
+        }
+      }
+    } catch {}
+
+    return { rttMs, jitterMs, lossPct: lossPct == null ? null : Math.round(lossPct * 10) / 10, inKbps, outKbps, packetsLost, packetsReceived, quality, peers, source, lossWindowTotal, lossWindowLost, path };
   }
 
   /* ------------------------------ local media ------------------------------ */
