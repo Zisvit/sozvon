@@ -595,8 +595,8 @@ export class CallEngine {
     if (!avatar && !name) return;
     const msg = { type: 'profile.update' };
     if (avatar) msg.avatar = avatar;
-    else msg.avatar = '';
     if (name) msg.name = name;
+    if (!msg.avatar && !msg.name) return;
     this.send(msg);
   }
 
@@ -606,6 +606,8 @@ export class CallEngine {
       const msg = { type: 'host.attach' };
       if (this.roomId) msg.roomId = this.roomId;
       this.send(msg);
+      // Host attach carries no avatar; push profile right after.
+      this.sendProfile();
       return;
     }
     if (this.phase === 'pending') {
@@ -614,6 +616,7 @@ export class CallEngine {
         this.resumeToken = rt;
         this.resuming = true;
         this.send({ type: 'guest.resume', resumeToken: rt });
+        this.sendProfile();
       } else {
         const avatar = this._selfAvatar();
         const msg = { type: 'guest.join', token: this.token, roomId: this.roomId || '', name: this.guestName };
@@ -626,6 +629,7 @@ export class CallEngine {
         this.resumeToken = rt;
         this.resuming = true;
         this.send({ type: 'guest.resume', resumeToken: rt });
+        this.sendProfile();
       } else {
         // no resume token left — fallback to fresh join
         this.phase = 'pending';
