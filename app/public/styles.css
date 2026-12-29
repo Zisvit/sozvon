@@ -4886,13 +4886,18 @@ html.layout-edit .topbar__actions,
 html.layout-edit .topbar__inner { overflow: visible !important; }
 
 /* Hide page scrollbar in rooms (keep scroll usable) */
+html:has(body.page--room),
+html:has(body.page--guest),
 body.page--room,
 body.page--guest {
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+html:has(body.page--room)::-webkit-scrollbar,
+html:has(body.page--guest)::-webkit-scrollbar,
 body.page--room::-webkit-scrollbar,
 body.page--guest::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
 }
