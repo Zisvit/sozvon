@@ -287,6 +287,22 @@
           <input id="layoutChatHeight" type="hidden" value="260">
           <input id="layoutStageHeight" type="hidden" value="420">
         </div>
+        <div class="setting-toggle setting-toggle--stack mt-10">
+          <span class="setting-toggle__label">Фон</span>
+          <div class="bg-presets" id="bgPresets">
+            <button type="button" class="btn btn--ghost btn--sm" data-bg="default">По умолчанию</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-bg="aurora">Аврора</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-bg="sunset">Закат</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-bg="space">Космос</button>
+          </div>
+          <div class="bg-custom-row">
+            <input id="bgColorInput" class="field__input" type="color" value="#0b1020" aria-label="Цвет фона">
+            <button id="bgColorApply" class="btn btn--secondary btn--sm" type="button">Цвет</button>
+            <label class="btn btn--secondary btn--sm btn--file" for="bgImageInput">Картинка<input id="bgImageInput" type="file" accept="image/*" hidden></label>
+            <button id="bgResetBtn" class="btn btn--ghost btn--sm" type="button">Сброс</button>
+          </div>
+          <p class="muted muted--sm">Фон сохраняется на этом устройстве.</p>
+        </div>
         <div class="suggestion-block mt-12">
           <p class="muted muted--sm mb-6">Предложение по сайту</p>
           <textarea id="suggestionText" class="chat-input chat-input--full" rows="3" maxlength="500" placeholder="Что улучшить?"></textarea>

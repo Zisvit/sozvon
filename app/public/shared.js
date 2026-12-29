@@ -372,10 +372,8 @@ function isGuestPage() {
 }
 export function applyBackground(bg = getBackground()) {
   let b = bg && typeof bg === 'object' ? bg : { type: 'default', value: '' };
-  // Guests cannot set/customize background: always plain dark.
-  if (isGuestPage()) b = { type: 'color', value: '#050505' };
   // If background not explicitly set, pick a random preset on each load (not persisted).
-  else if (b.__random || (!hasStoredBackground() && (!b.type || b.type === 'default') && !b.value)) {
+  if (b.__random || (!hasStoredBackground() && (!b.type || b.type === 'default') && !b.value)) {
     b = pickRandomBackground();
   }
   const root = document.documentElement;
@@ -419,7 +417,6 @@ export function applyBackground(bg = getBackground()) {
   return { type, value: b.value || '' };
 }
 export function setBackground(bg) {
-  if (isGuestPage()) return applyBackground({ type: 'color', value: '#050505' });
   const cur = getBackground();
   const next = { ...cur, ...(bg || {}) };
   if (!['default','color','image','gradient'].includes(next.type)) next.type = 'default';

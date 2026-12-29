@@ -1042,7 +1042,7 @@ chatInput?.addEventListener('keydown', (e) => {
 bindNetworkBanner();
 initMotion();
 initSeasonalDecor();
-try { applyBackground({ type: 'color', value: '#050505' }); } catch {}
+try { applyBackground(); } catch {}
 
 const unlockAudioOnce = () => {
   try { engine?.unlockAudio?.(); } catch {}
@@ -1170,7 +1170,36 @@ function initSettings() {
   palettePicker?.addEventListener('click', (e) => { const btn = e.target.closest('[data-palette]'); if(!btn) return; const val = btn.getAttribute('data-palette'); if(val==='custom'){ try{paletteColor?.click();}catch{} setPalette('custom'); syncPaletteUi(); return;} if(val){ setPalette(val); syncPaletteUi(); }});
   paletteColor?.addEventListener('input', () => { setCustomAccent(paletteColor.value); setPalette('custom'); syncPaletteUi(); });
 
-  // guest: background is not user-configurable
+  // background
+  const bgPresets = document.getElementById('bgPresets');
+  const bgColorInput = document.getElementById('bgColorInput');
+  const bgColorApply = document.getElementById('bgColorApply');
+  const bgImageInput = document.getElementById('bgImageInput');
+  const bgResetBtn = document.getElementById('bgResetBtn');
+  const BG_PRESETS = {
+    default: { type: 'default', value: '' },
+    aurora: { type: 'gradient', value: 'radial-gradient(1100px 620px at 18% 12%, rgba(120,255,214,.20), transparent 62%), radial-gradient(900px 560px at 82% 22%, rgba(120,170,255,.20), transparent 64%), radial-gradient(700px 460px at 55% 78%, rgba(255,140,210,.12), transparent 66%), radial-gradient(900px 520px at 50% 110%, rgba(40,120,110,.14), transparent 70%), linear-gradient(180deg,#07131a 0%,#061015 38%,#04070b 100%)' },
+    sunset: { type: 'gradient', value: 'radial-gradient(1100px 640px at 18% 10%, rgba(255,176,110,.26), transparent 62%), radial-gradient(900px 560px at 82% 24%, rgba(255,110,150,.18), transparent 64%), radial-gradient(800px 500px at 55% 82%, rgba(120,70,180,.14), transparent 68%), radial-gradient(900px 520px at 50% 115%, rgba(90,35,50,.18), transparent 72%), linear-gradient(180deg,#1b1016 0%,#120b12 42%,#070608 100%)' },
+    space: { type: 'gradient', value: 'radial-gradient(900px 520px at 20% 20%, rgba(120,160,255,.18), transparent 62%), radial-gradient(900px 560px at 78% 72%, rgba(180,120,255,.16), transparent 64%), radial-gradient(700px 420px at 70% 18%, rgba(90,220,255,.08), transparent 66%), radial-gradient(1px 1px at 12% 28%, rgba(255,255,255,.9), transparent 60%), radial-gradient(1px 1px at 72% 18%, rgba(255,255,255,.75), transparent 60%), radial-gradient(1px 1px at 84% 62%, rgba(255,255,255,.7), transparent 60%), radial-gradient(1px 1px at 34% 76%, rgba(255,255,255,.65), transparent 60%), linear-gradient(180deg,#050814 0%,#03040c 45%,#010208 100%)' },
+  };
+  bgPresets?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-bg]'); if (!btn) return;
+    const preset = BG_PRESETS[btn.getAttribute('data-bg')] || BG_PRESETS.default;
+    setBackground(preset);
+    toast('Фон применён', 'ok');
+  });
+  bgColorApply?.addEventListener('click', () => { setBackground({ type: 'color', value: bgColorInput?.value || '#0b1020' }); toast('Цвет фона применён', 'ok'); });
+  bgImageInput?.addEventListener('change', async () => {
+    const file = bgImageInput.files && bgImageInput.files[0];
+    if (!file) return;
+    try {
+      const data = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload=()=>resolve(String(r.result||'')); r.onerror=()=>reject(new Error('read')); r.readAsDataURL(file); });
+      setBackground({ type: 'image', value: data });
+      toast('Фон-картинка применён', 'ok');
+    } catch { toast('Не удалось загрузить картинку', 'error'); }
+    finally { bgImageInput.value=''; }
+  });
+  bgResetBtn?.addEventListener('click', () => { setBackground({ type: 'default', value: '' }); toast('Фон сброшен', 'info'); });
 
   // profile/avatar
   syncGuestProfileUI();
