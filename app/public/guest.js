@@ -398,6 +398,16 @@ async function loadOpenRooms() {
       return;
     }
     block.hidden = false;
+    if (needsRoomSelection && joinSubmit) {
+      if (rooms.length === 1) {
+        openRoomId = rooms[0].roomId;
+        joinSubmit.disabled = false;
+        joinSubmit.textContent = 'Войти в открытую комнату';
+      } else {
+        joinSubmit.disabled = true;
+        joinSubmit.textContent = 'Выберите комнату ниже';
+      }
+    }
     for (const room of rooms) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -414,7 +424,12 @@ async function loadOpenRooms() {
       list.appendChild(btn);
     }
   } catch {
-    block.hidden = true;
+    block.hidden = false;
+    list.replaceChildren();
+    const err = document.createElement('p');
+    err.className = 'muted';
+    err.textContent = 'Не удалось загрузить список комнат. Обновите страницу.';
+    list.appendChild(err);
     if (needsRoomSelection && joinSubmit) { joinSubmit.disabled = true; joinSubmit.textContent = 'Не удалось загрузить комнаты'; }
   }
 }
@@ -870,6 +885,11 @@ function handleJoinSubmit() {
     setJoinError('Имя слишком длинное');
     announce('Имя слишком длинное');
     nameInput.focus();
+    return;
+  }
+  if (needsRoomSelection && !openRoomId) {
+    setJoinError('Выберите открытую комнату ниже.');
+    announce('Выберите открытую комнату');
     return;
   }
   startJoinWithName(name, { manual: true });
