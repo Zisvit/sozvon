@@ -4936,3 +4936,20 @@ body.page--room, body.page--guest { overflow-x: hidden !important; }
   .stage__head #roomMeta{margin:2px 0 0 !important;line-height:1.25}
   .stage__head > div:first-child{display:flex;flex-direction:column;gap:2px}
 }
+
+/* Mobile tighter pass */
+@media (max-width: 640px){
+  .page--room .room-layout, body.page--room .room-layout{padding:6px 8px 12px !important;gap:6px !important}
+  .stage{padding:8px !important;border-radius:14px}
+  .stage__head{margin:0 0 4px !important;gap:4px !important}
+  .stage__head .room-title,#stageTitle{margin:0 !important;font-size:.98rem !important;line-height:1.1 !important}
+  #roomMeta{margin:0 !important;font-size:.72rem !important;line-height:1.2 !important}
+  .tiles{gap:6px !important;margin-top:2px}
+  .tile{min-height:132px !important;padding:8px !important}
+  .tile:not(.tile--self):not(.tile--has-video){min-height:132px !important}
+  .empty-note{padding:8px 0 0 !important;font-size:.78rem}
+  .sidebar{gap:6px !important}
+  .card{padding:8px !important}
+  .card__head{margin-bottom:6px !important}
+  .chat-log{min-height:84px !important;max-height:28vh !important}
+}
