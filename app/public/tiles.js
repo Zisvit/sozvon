@@ -122,13 +122,10 @@ export class TileBoard {
     const volume = h(
       'div',
       { class: 'tile__volume' },
-      h('div', { class: 'volume volume--stack' },
-        h('div', { class: 'volume__row' },
-          h('span', { class: 'volume__icon', 'aria-hidden': 'true' }, icon('volume')),
-          h('span', { class: 'volume__label' }, 'Громкость'),
-          volumePct,
-        ),
+      h('div', { class: 'volume' },
+        h('span', { class: 'volume__icon', 'aria-hidden': 'true', title: 'Громкость' }, icon('volume')),
         range,
+        volumePct,
       ),
     );
     const screenVolumePct = h('span', { class: 'volume__pct' });
@@ -143,13 +140,10 @@ export class TileBoard {
     const screenVolume = h(
       'div',
       { class: 'tile__volume tile__volume--screen', hidden: '' },
-      h('div', { class: 'volume volume--stack' },
-        h('div', { class: 'volume__row' },
-          h('span', { class: 'volume__icon', 'aria-hidden': 'true' }, icon('monitor')),
-          h('span', { class: 'volume__label' }, 'Звук экрана'),
-          screenVolumePct,
-        ),
+      h('div', { class: 'volume' },
+        h('span', { class: 'volume__icon', 'aria-hidden': 'true', title: 'Звук экрана' }, icon('monitor')),
         screenRange,
+        screenVolumePct,
       ),
     );
     const video = document.createElement('video');
