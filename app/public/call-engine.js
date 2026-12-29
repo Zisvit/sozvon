@@ -47,6 +47,8 @@ export class CallEngine {
     this.lastServerMessageAt = 0;
     this._pingSentAt = 0;
     this.wsRttMs = null;
+    this._netBound = false;
+    this._peerDiscTimers = new Map();
 
     this.phase = role === 'host' ? 'host' : 'idle';
     this.inCall = false;
@@ -129,6 +131,9 @@ export class CallEngine {
     this.stopped = true;
     this.clearReconnect();
     this.stopPing();
+    this.unbindNetworkHandlers();
+    for (const t of this._peerDiscTimers.values()) { try { clearTimeout(t); } catch {} }
+    this._peerDiscTimers.clear();
     if (this.ws) {
       const ws = this.ws;
       this.ws = null;
@@ -432,7 +437,61 @@ export class CallEngine {
 
   /* ------------------------------ websocket ------------------------------ */
 
+  bindNetworkHandlers() {
+    if (this._netBound || typeof window === 'undefined') return;
+    this._netBound = true;
+    this._onOnline = () => { if (!this.stopped && !this.terminal) this.kickReconnect('online'); };
+    this._onVisible = () => {
+      if (document.visibilityState !== 'visible' || this.stopped || this.terminal) return;
+      this.kickReconnect('visible');
+    };
+    window.addEventListener('online', this._onOnline);
+    document.addEventListener('visibilitychange', this._onVisible);
+  }
+
+  unbindNetworkHandlers() {
+    if (!this._netBound || typeof window === 'undefined') return;
+    if (this._onOnline) window.removeEventListener('online', this._onOnline);
+    if (this._onVisible) document.removeEventListener('visibilitychange', this._onVisible);
+    this._netBound = false;
+  }
+
+  kickReconnect(reason) {
+    if (this.stopped || this.terminal || this.noReconnect) return;
+    const ws = this.ws;
+    if (!ws || ws.readyState > 1) {
+      this.clearReconnect();
+      this.reconnectAttempt = 0;
+      this.connect();
+      return;
+    }
+    if (ws.readyState === 1) {
+      if (this.connState !== 'online') {
+        try { ws.close(4000, 'resume'); } catch {}
+        return;
+      }
+      if (reason === 'visible' || reason === 'online') {
+        for (const peer of this.peers.values()) this.maybeRestartPeer(peer, reason);
+      }
+    }
+  }
+
+  maybeRestartPeer(peer, reason) {
+    if (!peer || this.sfuMode || this.stopped) return;
+    const pc = peer.pc;
+    if (!pc) {
+      if (this.isInitiator(peer.id)) this.startOffer(peer);
+      return;
+    }
+    const st = pc.connectionState;
+    const ice = pc.iceConnectionState;
+    if (st === 'failed' || ice === 'failed' || st === 'disconnected' || ice === 'disconnected') {
+      if (this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 150);
+    }
+  }
+
   connect() {
+    this.bindNetworkHandlers();
     if (this.stopped || this.terminal) return;
     this.clearReconnect();
     let ws;
@@ -449,6 +508,7 @@ export class CallEngine {
       if (this.ws !== ws) return;
       this.wsOpen = true;
       this.reconnectAttempt = 0;
+      this.disconnectedAt = 0;
       this.lastServerMessageAt = Date.now();
       this.startPing();
       this.onSocketOpen();
@@ -625,13 +685,13 @@ export class CallEngine {
     this._pingSentAt = 0;
     this.pingTimer = window.setInterval(() => {
       if (!this.ws || this.ws.readyState !== 1) return;
-      if (Date.now() - this.lastServerMessageAt > 50000) {
+      if (Date.now() - this.lastServerMessageAt > 70000) {
         try { this.ws.close(4000, 'ping-timeout'); } catch { /* ignore */ }
         return;
       }
       this._pingSentAt = Date.now();
       this.send({ type: 'ping' });
-    }, 20000);
+    }, 15000);
     // immediate first ping for fast RTT
     try { this._pingSentAt = Date.now(); this.send({ type: 'ping' }); } catch {}
   }
@@ -1161,6 +1221,8 @@ export class CallEngine {
   removePeer(peerId) {
     const peer = this.peers.get(peerId);
     if (!peer) return false;
+    this._clearPeerDiscTimer(peerId);
+    if (peer.restartTimer) { try { clearTimeout(peer.restartTimer); } catch {} peer.restartTimer = null; }
     this.closePeerPc(peer);
     this.detachAudio(peer);
     this.peers.delete(peerId);
@@ -1312,6 +1374,7 @@ export class CallEngine {
   }
 
   closePeerPc(peer) {
+    this._clearPeerDiscTimer(peer.id);
     if (peer.restartTimer) {
       window.clearTimeout(peer.restartTimer);
       peer.restartTimer = null;
@@ -1340,8 +1403,11 @@ export class CallEngine {
       this.closePeerPc(peer);
       this.detachAudio(peer);
     }
-    if (removePeers) this.peers.clear();
-    else if (keepPeers) {
+    if (removePeers) {
+      for (const t of this._peerDiscTimers.values()) { try { clearTimeout(t); } catch {} }
+      this._peerDiscTimers.clear();
+      this.peers.clear();
+    } else if (keepPeers) {
       for (const peer of this.peers.values()) peer.conn = 'reconnecting';
     }
   }
@@ -1446,7 +1512,12 @@ export class CallEngine {
       window.clearTimeout(peer.restartTimer);
       peer.restartTimer = null;
     }
-    const pc = new RTCPeerConnection({ iceServers: this.iceServers });
+    const pc = new RTCPeerConnection({
+      iceServers: this.iceServers,
+      iceCandidatePoolSize: 2,
+      bundlePolicy: 'max-bundle',
+      rtcpMuxPolicy: 'require',
+    });
     peer.pc = pc;
     peer.conn = 'new';
     peer.pendingCandidates = queued;
@@ -1508,43 +1579,71 @@ export class CallEngine {
       peer.conn = pc.connectionState;
       this.emitPeers();
       if (pc.connectionState === 'failed') {
-        if (this.isInitiator(peer.id)) this.scheduleRestart(peer, pc);
+        if (this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 250);
+      } else if (pc.connectionState === 'disconnected') {
+        if (this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 3500);
+      } else if (pc.connectionState === 'connected') {
+        this._clearPeerDiscTimer(peer.id);
       }
     };
     pc.oniceconnectionstatechange = () => {
       if (peer.pc !== pc) return;
-      if (pc.iceConnectionState === 'failed' && this.isInitiator(peer.id)) this.scheduleRestart(peer, pc);
+      const ice = pc.iceConnectionState;
+      if (ice === 'failed' && this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 250);
+      else if (ice === 'disconnected' && this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 3500);
+      else if (ice === 'connected' || ice === 'completed') this._clearPeerDiscTimer(peer.id);
     };
     return pc;
   }
-  scheduleRestart(peer, pc) {
-    if (peer.pc !== pc || peer.restartTimer) return;
-    peer.restartTimer = window.setTimeout(() => {
-      peer.restartTimer = null;
-      if (this.stopped || peer.pc !== pc) return;
-      const st = pc.connectionState;
-      if (st !== 'failed' && st !== 'disconnected') return;
-      if (!this.isInitiator(peer.id)) return;
-      this.startOffer(peer);
-    }, 1500);
+
+  _clearPeerDiscTimer(peerId) {
+    const t = this._peerDiscTimers.get(peerId);
+    if (t) { try { clearTimeout(t); } catch {} this._peerDiscTimers.delete(peerId); }
   }
 
-  async startOffer(peer) {
+  scheduleRestart(peer, pc, delay = 1500) {
+    if (!peer) return;
+    if (pc && peer.pc !== pc) return;
+    if (peer.restartTimer) return;
+    peer.restartTimer = window.setTimeout(() => {
+      peer.restartTimer = null;
+      if (this.stopped || (pc && peer.pc !== pc)) return;
+      const cur = peer.pc;
+      if (!cur) {
+        if (this.isInitiator(peer.id)) this.startOffer(peer);
+        return;
+      }
+      const st = cur.connectionState;
+      const ice = cur.iceConnectionState;
+      if (st === 'connected' || st === 'closed') return;
+      if (st !== 'failed' && st !== 'disconnected' && ice !== 'failed' && ice !== 'disconnected') return;
+      if (!this.isInitiator(peer.id)) return;
+      this.startOffer(peer, { iceRestart: true });
+    }, Math.max(100, delay|0));
+  }
+
+  async startOffer(peer, opts = {}) {
     if (this.sfuMode) return;
     if (this.stopped || this.terminal) return;
     if (!this.peers.has(peer.id)) return;
-    let pc;
+    const wantIceRestart = !!opts.iceRestart;
+    let pc = peer.pc;
     try {
-      pc = this.createPC(peer);
+      if (!pc || pc.signalingState === 'closed' || (!wantIceRestart && (pc.connectionState === 'failed' || pc.connectionState === 'closed'))) {
+        pc = this.createPC(peer);
+      } else if (wantIceRestart) {
+        // keep existing PC for faster ICE restart
+        try { pc.restartIce?.(); } catch {}
+      }
     } catch (err) {
       peer.conn = 'failed';
       this.emitPeers();
-      this.scheduleRestart(peer, null);
+      this.scheduleRestart(peer, null, 1500);
       return;
     }
     this.emitPeers();
     try {
-      const offer = await pc.createOffer();
+      const offer = await pc.createOffer(wantIceRestart ? { iceRestart: true } : undefined);
       if (peer.pc !== pc) return;
       await pc.setLocalDescription(offer);
       if (peer.pc !== pc) return;
@@ -1552,9 +1651,14 @@ export class CallEngine {
       this.sendSignal(peer.id, { type: 'offer', sdp: pc.localDescription.sdp });
     } catch {
       if (peer.pc === pc) {
+        // fallback: full PC recreate once
+        if (wantIceRestart && !opts._retried) {
+          try { this.createPC(peer); } catch {}
+          return this.startOffer(peer, { iceRestart: false, _retried: true });
+        }
         peer.conn = 'failed';
         this.emitPeers();
-        this.scheduleRestart(peer, pc);
+        this.scheduleRestart(peer, pc, 1500);
       }
     }
   }
