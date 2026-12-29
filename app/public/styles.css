@@ -1106,6 +1106,11 @@ svg {
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
   overflow: hidden;
 }
+.tile:not(.tile--self):not(.tile--has-video){
+  aspect-ratio: auto;
+  min-height: 220px;
+  overflow: visible;
+}
 
 .tile::before {
   content: "";
