@@ -603,8 +603,9 @@ export class CallEngine {
       return;
     }
     const attempt = this.reconnectAttempt++;
-    const backoff = [500, 1000, 2000, 3000, 5000][Math.min(attempt, 4)];
-    const wait = typeof delay === 'number' ? Math.max(30, delay) : backoff;
+    const backoff = [500, 1000, 2000, 3000, 5000, 8000, 12000][Math.min(attempt, 6)];
+    const jitter = typeof delay === 'number' ? 0 : Math.floor(Math.random() * 350);
+    const wait = typeof delay === 'number' ? Math.max(30, delay) : (backoff + jitter);
     this.emit('connection', { state: 'reconnecting', attempt: attempt + 1 });
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;
@@ -1923,6 +1924,13 @@ export class CallEngine {
             const ms = Math.round(report.roundTripTime * 1000);
             rttMs = rttMs == null ? ms : Math.max(rttMs, ms);
           }
+          if (report.type === 'remote-inbound-rtp' && typeof report.fractionLost === 'number' && Number.isFinite(report.fractionLost)) {
+            // fractionLost is 0..1 over recent interval (sender-side view)
+            const pct = Math.max(0, Math.min(1, report.fractionLost)) * 100;
+            // keep as hint via global; we'll prefer windowed inbound loss when available
+            if (typeof window !== 'undefined') { /* noop */ }
+            report._fractionLostPct = pct;
+          }
           if (report.type === 'inbound-rtp' && !report.isRemote) {
             if (typeof report.packetsLost === 'number') packetsLost += Math.max(0, report.packetsLost);
             if (typeof report.packetsReceived === 'number') packetsReceived += Math.max(0, report.packetsReceived);
@@ -1948,15 +1956,27 @@ export class CallEngine {
     let inKbps = null;
     let outKbps = null;
     const prev = this._netPrev;
+    let lossPct = null;
+    let lossWindowTotal = 0;
+    let lossWindowLost = 0;
     if (prev && now > prev.ts) {
       const dt = (now - prev.ts) / 1000;
       if (bytesReceived >= prev.bytesReceived) inKbps = Math.round(((bytesReceived - prev.bytesReceived) * 8) / dt / 1000);
       if (bytesSent >= prev.bytesSent) outKbps = Math.round(((bytesSent - prev.bytesSent) * 8) / dt / 1000);
+      const dRecv = Math.max(0, packetsReceived - (prev.packetsReceived || 0));
+      const dLost = Math.max(0, packetsLost - (prev.packetsLost || 0));
+      lossWindowTotal = dRecv + dLost;
+      lossWindowLost = dLost;
+      if (lossWindowTotal > 0) lossPct = (dLost / lossWindowTotal) * 100;
+      else if (typeof prev.lossPct === 'number') lossPct = prev.lossPct; // keep last window when no new packets
+    } else {
+      const total = packetsLost + packetsReceived;
+      lossPct = total > 0 ? (packetsLost / total) * 100 : null;
+      lossWindowTotal = total;
+      lossWindowLost = packetsLost;
     }
-    this._netPrev = { ts: now, bytesReceived, bytesSent };
+    this._netPrev = { ts: now, bytesReceived, bytesSent, packetsReceived, packetsLost, lossPct };
 
-    const total = packetsLost + packetsReceived;
-    const lossPct = total > 0 ? (packetsLost / total) * 100 : null;
     let quality = 'good';
     if (!this.wsOpen) quality = 'offline';
     else if (rttMs == null && !this.inCall) quality = 'waiting';
@@ -1965,7 +1985,7 @@ export class CallEngine {
     else if (rttMs > 220 || (lossPct != null && lossPct > 3) || (jitterMs != null && jitterMs > 50)) quality = 'ok';
 
     const peers = pcs.length || (this.sfuMode ? (this.peers?.size || 0) : 0);
-    return { rttMs, jitterMs, lossPct: lossPct == null ? null : Math.round(lossPct * 10) / 10, inKbps, outKbps, packetsLost, packetsReceived, quality, peers, source };
+    return { rttMs, jitterMs, lossPct: lossPct == null ? null : Math.round(lossPct * 10) / 10, inKbps, outKbps, packetsLost, packetsReceived, quality, peers, source, lossWindowTotal, lossWindowLost };
   }
 
   /* ------------------------------ local media ------------------------------ */

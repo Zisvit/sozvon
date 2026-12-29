@@ -263,11 +263,23 @@ function renderNetQuality(stats) {
   text.textContent = (q === 'offline' || q === 'waiting' || q === 'connecting')
     ? `связь: ${label}`
     : `связь: ${label}`;
-  setMetric('#mRtt', stats?.rttMs, 'rtt', (v) => `${Math.round(v)} ms`);
-  setMetric('#mJit', stats?.jitterMs, 'jitter', (v) => `${Math.round(v)} ms`);
-  setMetric('#mLoss', stats?.lossPct, 'loss', (v) => `${v}%`);
-  setMetric('#mIn', stats?.inKbps, 'bitrate', (v) => `${Math.round(v)} kbps`);
-  setMetric('#mOut', stats?.outKbps, 'bitrate', (v) => `${Math.round(v)} kbps`);
+  const fmtMs = (v) => {
+    const n = Math.round(v);
+    if (n >= 10000) return `${(n/1000).toFixed(1)}s`;
+    if (n >= 1000) return `${(n/1000).toFixed(2)}s`;
+    return `${n}ms`;
+  };
+  const fmtKbps = (v) => {
+    const n = Math.round(v);
+    if (n >= 10000) return `${(n/1000).toFixed(1)}M`;
+    if (n >= 1000) return `${(n/1000).toFixed(2)}M`;
+    return `${n}k`;
+  };
+  setMetric('#mRtt', stats?.rttMs, 'rtt', fmtMs);
+  setMetric('#mJit', stats?.jitterMs, 'jitter', fmtMs);
+  setMetric('#mLoss', stats?.lossPct, 'loss', (v) => `${Math.round(v * 10) / 10}%`);
+  setMetric('#mIn', stats?.inKbps, 'bitrate', fmtKbps);
+  setMetric('#mOut', stats?.outKbps, 'bitrate', fmtKbps);
   const fmtD = (v, suf='') => (typeof v === 'number' && Number.isFinite(v) ? `${Math.round(v*10)/10}${suf}` : '—');
   const detail = [
     `PING ${fmtD(stats?.rttMs,' ms')}`,

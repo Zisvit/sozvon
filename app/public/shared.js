@@ -286,14 +286,14 @@ export function applyCustomAccent(hex = getCustomAccent()){
   const root = document.documentElement;
   const rgb = hexToRgb(hex) || hexToRgb('#7bc8ff');
   if (!rgb) return '#7bc8ff';
-  const dark = {r:10,g:10,b:10};
+  const dark = {r:6,g:6,b:6};
   const light = {r:247,g:247,b:247};
   const isLight = lum(rgb) > 0.72;
-  const bg = mix(dark, rgb, 0.10);
-  const bg2 = mix(dark, rgb, 0.14);
-  const surface = mix(dark, rgb, 0.18);
-  const surface2 = mix(dark, rgb, 0.22);
-  const surface3 = mix(dark, rgb, 0.27);
+  const bg = mix(dark, rgb, 0.08);
+  const bg2 = mix(dark, rgb, 0.11);
+  const surface = mix(dark, rgb, 0.14);
+  const surface2 = mix(dark, rgb, 0.18);
+  const surface3 = mix(dark, rgb, 0.22);
   const text = mix(light, rgb, 0.08);
   const textSoft = mix({r:212,g:212,b:212}, rgb, 0.10);
   const muted = mix({r:163,g:163,b:163}, rgb, 0.10);
@@ -367,10 +367,15 @@ export function getBackground() {
     return { type, value };
   } catch { return { ...pickRandomBackground(), __random: true }; }
 }
+function isGuestPage() {
+  try { return !!document.body?.classList?.contains('page--guest'); } catch { return false; }
+}
 export function applyBackground(bg = getBackground()) {
   let b = bg && typeof bg === 'object' ? bg : { type: 'default', value: '' };
+  // Guests cannot set/customize background: always plain dark.
+  if (isGuestPage()) b = { type: 'color', value: '#050505' };
   // If background not explicitly set, pick a random preset on each load (not persisted).
-  if (b.__random || (!hasStoredBackground() && (!b.type || b.type === 'default') && !b.value)) {
+  else if (b.__random || (!hasStoredBackground() && (!b.type || b.type === 'default') && !b.value)) {
     b = pickRandomBackground();
   }
   const root = document.documentElement;
@@ -414,6 +419,7 @@ export function applyBackground(bg = getBackground()) {
   return { type, value: b.value || '' };
 }
 export function setBackground(bg) {
+  if (isGuestPage()) return applyBackground({ type: 'color', value: '#050505' });
   const cur = getBackground();
   const next = { ...cur, ...(bg || {}) };
   if (!['default','color','image','gradient'].includes(next.type)) next.type = 'default';
@@ -450,8 +456,10 @@ export function getAvatar() { return getProfile().avatar; }
 
 export function formatDuration(ms) {
   const total = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(total / 60);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
