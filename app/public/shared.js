@@ -229,6 +229,15 @@ export function saveNoisePref(enabled) {
   try { localStorage.setItem('sozvon.noise', enabled ? '1' : '0'); } catch { /* storage unavailable */ }
 }
 
+const ICE_POLICY_KEY = 'sozvon.icePolicy';
+export function getIcePolicyPref() {
+  try { return localStorage.getItem(ICE_POLICY_KEY) === 'relay' ? 'relay' : 'all'; } catch { return 'all'; }
+}
+export function setIcePolicyPref(v) {
+  try { localStorage.setItem(ICE_POLICY_KEY, v === 'relay' ? 'relay' : 'all'); } catch {}
+}
+
+
 const LITE_KEY = 'sozvon.lite';
 export function isLiteMode() {
   try { return localStorage.getItem(LITE_KEY) === '1'; } catch { return false; }

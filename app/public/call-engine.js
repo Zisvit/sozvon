@@ -1,4 +1,4 @@
-import { clamp, loadNoisePref, saveNoisePref, wsUrl, getAvatar, getProfile } from './shared.js';
+import { clamp, loadNoisePref, saveNoisePref, wsUrl, getAvatar, getProfile, getIcePolicyPref } from './shared.js';
 import { SfuMedia } from './sfu-media.js';
 
 const DECLINE_TEXT = {
@@ -25,7 +25,7 @@ const ENDED_TEXT = {
 const GUEST_RECONNECT_WINDOW_MS = 120000; // 2 min: пережить сеть/деплой; полный reload дополнительно резюмится по токену
 
 export class CallEngine {
-  constructor({ role, token = '', guestName = '', roomId = '', onEvent = null } = {}) {
+  constructor({ role, token = '', guestName = '', roomId = '', onEvent = null, iceTransportPolicy = null } = {}) {
     this.role = role;
     this.token = token;
     this.guestName = guestName;
@@ -56,6 +56,7 @@ export class CallEngine {
     this.hostObserver = false;
     this.maxParticipants = 4;
     this.iceServers = [];
+    this.iceTransportPolicy = (iceTransportPolicy === 'relay' || getIcePolicyPref() === 'relay') ? 'relay' : 'all';
     this.pending = [];
     this.resumeToken = null;
     this.resuming = false;
@@ -1514,9 +1515,10 @@ export class CallEngine {
     }
     const pc = new RTCPeerConnection({
       iceServers: this.iceServers,
-      iceCandidatePoolSize: 2,
+      iceCandidatePoolSize: this.iceTransportPolicy === 'relay' ? 0 : 2,
       bundlePolicy: 'max-bundle',
       rtcpMuxPolicy: 'require',
+      iceTransportPolicy: this.iceTransportPolicy === 'relay' ? 'relay' : 'all',
     });
     peer.pc = pc;
     peer.conn = 'new';

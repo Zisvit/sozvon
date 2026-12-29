@@ -35,6 +35,8 @@ import {
   setBackground,
   getProfile,
   setProfile,
+  getIcePolicyPref,
+  setIcePolicyPref,
   setStatus,
   toast,
   withChatKey,
@@ -870,7 +872,7 @@ function startRoom(room) {
     selectedRoomId = actualRoomId;
     try { history.replaceState(null, '', `${BASE}/room?roomId=${encodeURIComponent(actualRoomId)}`); } catch {}
   }
-  engine = new CallEngine({ role: 'host', roomId: actualRoomId });
+  engine = new CallEngine({ role: 'host', roomId: actualRoomId, iceTransportPolicy: getIcePolicyPref() });
   applyScreenPrefsToUI(engine.screenPrefs || {});
   renderScreenState(engine.getScreenState ? engine.getScreenState() : {});
   startNetStats();
@@ -1150,6 +1152,19 @@ const bigTextToggle = $('#bigTextToggle');
 if (bigTextToggle) {
   const sync = () => { const on = getBigText(); bigTextToggle.checked = on; bigTextToggle.setAttribute('aria-checked', String(on)); };
   bigTextToggle?.addEventListener('change', () => { setBigText(!!bigTextToggle.checked); sync(); });
+  sync();
+}
+
+const relayOnlyToggle = $('#relayOnlyToggle');
+if (relayOnlyToggle) {
+  const sync = () => { const on = getIcePolicyPref() === 'relay'; relayOnlyToggle.checked = on; relayOnlyToggle.setAttribute('aria-checked', String(on)); };
+  relayOnlyToggle?.addEventListener('change', () => {
+    const v = relayOnlyToggle.checked ? 'relay' : 'all';
+    setIcePolicyPref(v);
+    sync();
+    toast(v === 'relay' ? 'Только TURN включён. Переподключаю…' : 'Обычный режим сети. Переподключаю…', 'info');
+    try { if (engine) { engine.iceTransportPolicy = v; engine.restartSignaling?.(); } } catch {}
+  });
   sync();
 }
 
