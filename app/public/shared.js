@@ -1110,16 +1110,21 @@ const CUSTOM_BLOCK_DEFS = [
   { id:'top.brand', sel:'.topbar .brand', label:'Лого' },
   { id:'top.net', sel:'#netQuality', label:'Пинг/связь' },
   { id:'top.timer', sel:'#elapsed', label:'Таймер' },
-  { id:'top.settings', sel:'#settingsBtn', label:'Настройки' },
+  { id:'top.settings', sel:'#settingsBtn', label:'Настройки', locked:true },
   { id:'top.logout', sel:'#logoutBtn, .topbar__logout', label:'Выход' },
-  { id:'stage.main', sel:'.stage', label:'Участники/сцена' },
+  { id:'stage.head', sel:'.stage__head', label:'Шапка комнаты' },
+  { id:'stage.tiles', sel:'#tiles', label:'Плитки участников' },
+  { id:'stage.note', sel:'#emptyTilesNote', label:'Подсказка пустой комнаты' },
   { id:'stage.chat', sel:'.chat-card', label:'Чат' },
   { id:'side.controls', sel:'.controls-card', label:'Управление' },
+  { id:'side.mic', sel:'.mic-row', label:'Микрофон' },
+  { id:'side.screen', sel:'.screen-share-block', label:'Демонстрация экрана' },
+  { id:'side.metrics', sel:'#netMetrics', label:'Метрики' },
   { id:'side.requests', sel:'.requests-card', label:'Заявки' },
   { id:'side.link', sel:'.link-card', label:'Ссылка гостя' },
   { id:'side.end', sel:'#endRoomBtn', label:'Кнопка завершить' },
-  { id:'side.metrics', sel:'#netMetrics', label:'Метрики' },
-  { id:'side.screen', sel:'.screen-share-block', label:'Демонстрация экрана' },
+  { id:'chat.form', sel:'#chatForm', label:'Поле чата' },
+  { id:'chat.log', sel:'#chatLog', label:'Лента чата' },
 ];
 function getCustomBlocks() {
   return CUSTOM_BLOCK_DEFS.map(d => ({ ...d, el: document.querySelector(d.sel) })).filter(x => x.el);
@@ -1128,7 +1133,7 @@ function applyCustomBlocks(p) {
   const hidden = (p && p.hidden) || {};
   const order = (p && p.blockOrder) || {};
   for (const b of getCustomBlocks()) {
-    const isHidden = !!hidden[b.id];
+    const isHidden = !!hidden[b.id] && !b.locked;
     b.el.dataset.layoutBlock = b.id;
     b.el.classList.toggle('layout-hidden-block', isHidden);
     if (isHidden && !p.editMode) { b.el.style.display = 'none'; b.el.setAttribute('aria-hidden','true'); }
@@ -1223,6 +1228,7 @@ function markCustomBlocks(on) {
       label.textContent = b.label;
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button'; hideBtn.className = 'layout-block-bar__btn'; hideBtn.dataset.blockAction='toggle';
+      if (b.locked) { hideBtn.disabled = true; hideBtn.title = 'Этот элемент нельзя скрыть'; }
       const leftBtn = document.createElement('button');
       leftBtn.type = 'button'; leftBtn.className = 'layout-block-bar__btn'; leftBtn.dataset.blockAction='up'; leftBtn.textContent='←';
       const rightBtn = document.createElement('button');
@@ -1235,6 +1241,7 @@ function markCustomBlocks(on) {
         const action = btn.dataset.blockAction;
         const prefs = getLayoutPrefs();
         if (action === 'toggle') {
+          if (b.locked) return;
           const hidden = { ...(prefs.hidden||{}) };
           hidden[b.id] = !hidden[b.id];
           setLayoutPrefs({ hidden });
@@ -1252,7 +1259,7 @@ function markCustomBlocks(on) {
     if (bar) {
       const hidden = !!(getLayoutPrefs().hidden||{})[b.id];
       const hideBtn = bar.querySelector('[data-block-action="toggle"]');
-      if (hideBtn) hideBtn.textContent = hidden ? 'Показать' : 'Скрыть';
+      if (hideBtn) hideBtn.textContent = b.locked ? 'Закреплён' : (hidden ? 'Показать' : 'Скрыть');
       bar.querySelector('.layout-block-bar__label').textContent = b.label + (hidden ? ' (скрыт)' : '');
     }
     if (!on && bar) bar.remove();
