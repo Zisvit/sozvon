@@ -1,4 +1,4 @@
-import { clamp, loadNoisePref, saveNoisePref, wsUrl, getAvatar, getProfile, getIcePolicyPref } from './shared.js';
+import { clamp, loadNoisePref, saveNoisePref, wsUrl, getAvatar, getProfile } from './shared.js';
 import { SfuMedia } from './sfu-media.js';
 
 const DECLINE_TEXT = {
@@ -59,9 +59,10 @@ export class CallEngine {
     this.hostObserver = false;
     this.maxParticipants = 4;
     this.iceServers = [];
-    const pref = (iceTransportPolicy === 'relay' || getIcePolicyPref() === 'relay') ? 'relay' : 'all';
-    this.iceTransportPolicyPref = pref;
-    this.iceTransportPolicy = pref; // effective
+    // Auto-managed: start direct, fallback to TURN on failures.
+    const forced = iceTransportPolicy === 'relay' ? 'relay' : 'all';
+    this.iceTransportPolicyPref = forced; // 'all' = auto mode
+    this.iceTransportPolicy = forced;
     this._relayFallback = false;
     this._iceFailCount = 0;
     this.pending = [];

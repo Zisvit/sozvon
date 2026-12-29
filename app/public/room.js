@@ -35,8 +35,6 @@ import {
   setBackground,
   getProfile,
   setProfile,
-  getIcePolicyPref,
-  setIcePolicyPref,
   setStatus,
   toast,
   withChatKey,
@@ -878,7 +876,7 @@ function startRoom(room) {
     selectedRoomId = actualRoomId;
     try { history.replaceState(null, '', `${BASE}/room?roomId=${encodeURIComponent(actualRoomId)}`); } catch {}
   }
-  engine = new CallEngine({ role: 'host', roomId: actualRoomId, iceTransportPolicy: getIcePolicyPref() });
+  engine = new CallEngine({ role: 'host', roomId: actualRoomId });
   applyScreenPrefsToUI(engine.screenPrefs || {});
   renderScreenState(engine.getScreenState ? engine.getScreenState() : {});
   startNetStats();
@@ -1161,18 +1159,6 @@ if (bigTextToggle) {
   sync();
 }
 
-const relayOnlyToggle = $('#relayOnlyToggle');
-if (relayOnlyToggle) {
-  const sync = () => { const on = getIcePolicyPref() === 'relay'; relayOnlyToggle.checked = on; relayOnlyToggle.setAttribute('aria-checked', String(on)); };
-  relayOnlyToggle?.addEventListener('change', () => {
-    const v = relayOnlyToggle.checked ? 'relay' : 'all';
-    setIcePolicyPref(v);
-    sync();
-    toast(v === 'relay' ? 'Только TURN включён. Переподключаю…' : 'Обычный режим сети. Переподключаю…', 'info');
-    try { if (engine) { engine.setIceTransportPolicyPref?.(v); engine.iceTransportPolicy = v; engine.restartSignaling?.(); } } catch {}
-  });
-  sync();
-}
 
 // Palette picker
 const palettePicker = $('#palettePicker');

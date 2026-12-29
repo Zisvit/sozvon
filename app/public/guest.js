@@ -26,7 +26,6 @@ import {
   getPalette, setPalette, getCustomAccent, setCustomAccent,
   applyBackground, setBackground,
   initLayoutControls,
-  getIcePolicyPref, setIcePolicyPref,
 } from './shared.js';
 import { CallEngine } from './call-engine.js';
 import { FileShare } from './file-share.js';
@@ -856,7 +855,7 @@ function startJoinWithName(name, { manual = false } = {}) {
   if (manual) _autoRejoinTried = false;
   try { setProfile({ name }); } catch {}
   stopEngine();
-  const inst = new CallEngine({ role: 'guest', token, guestName: name, roomId: openRoomId || '', iceTransportPolicy: getIcePolicyPref() });
+  const inst = new CallEngine({ role: 'guest', token, guestName: name, roomId: openRoomId || '' });
   engine = inst;
   applyScreenPrefsToUI(inst.screenPrefs || {});
   renderScreenState(inst.getScreenState ? inst.getScreenState() : {});
@@ -1205,16 +1204,6 @@ function initSettings() {
   });
   bgResetBtn?.addEventListener('click', () => { setBackground({ type: 'default', value: '' }); toast('Фон сброшен', 'info'); });
 
-  const relayOnlyToggle = document.getElementById('relayOnlyToggle');
-  if (relayOnlyToggle) {
-    relayOnlyToggle.checked = getIcePolicyPref() === 'relay';
-    relayOnlyToggle.addEventListener('change', () => {
-      const v = relayOnlyToggle.checked ? 'relay' : 'all';
-      setIcePolicyPref(v);
-      toast(v === 'relay' ? 'Только TURN включён. Переподключаю…' : 'Обычный режим сети. Переподключаю…', 'info');
-      try { if (engine) { engine.setIceTransportPolicyPref?.(v); engine.iceTransportPolicy = v; engine.restartSignaling?.(); } } catch {}
-    });
-  }
 
   // profile/avatar
   syncGuestProfileUI();
