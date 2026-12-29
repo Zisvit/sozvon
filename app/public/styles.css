@@ -4953,3 +4953,37 @@ body.page--room, body.page--guest { overflow-x: hidden !important; }
   .card__head{margin-bottom:6px !important}
   .chat-log{min-height:84px !important;max-height:28vh !important}
 }
+
+/* Mobile aggressive compact */
+@media (max-width: 640px){
+  .topbar{padding:6px 8px !important;gap:6px !important}
+  .brand__name{font-size:.92rem !important}
+  .icon-btn{width:36px !important;height:36px !important}
+  .room-layout,.page--room .room-layout,body.page--room .room-layout{padding:4px 6px 10px !important;gap:5px !important}
+  .stage{padding:8px 7px !important}
+  .stage__head{margin-bottom:4px !important}
+  #stageTitle,.room-title{font-size:.95rem !important}
+  #roomMeta{font-size:.7rem !important}
+  .stage__status .pill,.status-pill,.net-pill{font-size:.66rem !important;padding:4px 7px !important}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important}
+  .tile,.tile:not(.tile--self):not(.tile--has-video){min-height:118px !important;padding:7px !important;gap:6px !important}
+  .tile .avatar,.tile .avatar--lg{width:42px !important;height:42px !important;font-size:.95rem !important}
+  .tile__name{font-size:.78rem !important}
+  .tile__meta,.tile__role{font-size:.64rem !important}
+  .tile__volume input[type="range"]{height:14px !important}
+  .volume__pct{font-size:.66rem !important;min-width:28px !important}
+  .card{padding:8px !important;border-radius:12px !important}
+  .card__head h2,.card__head h3{font-size:.88rem !important}
+  .mic-row--compact .mic-btn,.mic-btn{width:40px !important;height:40px !important;min-width:40px !important}
+  .mic-row__text strong{font-size:.84rem}
+  .mic-row__text .muted{font-size:.68rem}
+  .btn{min-height:36px !important;padding:7px 10px !important;font-size:.82rem !important}
+  .btn--sm{min-height:32px !important;padding:5px 8px !important;font-size:.76rem !important}
+  .chat-log{min-height:72px !important;max-height:24vh !important;padding:6px !important}
+  .chat-input{min-height:36px !important;font-size:.84rem !important}
+  .net-metrics{gap:4px !important}
+  .net-metric{padding:4px 6px !important;min-width:0 !important}
+  .net-metric__k{font-size:.58rem !important}
+  .net-metric__v{font-size:.68rem !important}
+  .empty-note{padding:4px 0 0 !important;font-size:.74rem !important}
+}
