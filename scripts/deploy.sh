@@ -17,13 +17,18 @@ cd "$ROOT"
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
 echo "==> rsync -> serv:~/Projects/sozvon (commit $COMMIT, mode=$MODE)"
-rsync -az --exclude node_modules --exclude .env --exclude .git ./ serv:~/Projects/sozvon/
+rsync -az --exclude node_modules --exclude .env --exclude .git --exclude data --exclude backups --exclude '*.log' ./ serv:~/Projects/sozvon/
+TMP_COMMIT="$(mktemp)"
+trap 'rm -f "$TMP_COMMIT"' EXIT
+printf '%s' "$COMMIT" > "$TMP_COMMIT"
+rsync -az "$TMP_COMMIT" serv:~/Projects/sozvon/COMMIT
 
 if [[ "$MODE" == "hot" ]]; then
   echo "==> hot update static files (no container restart, calls stay alive)"
   ssh serv "cd ~/Projects/sozvon && \
     docker compose cp app/public/. app:/app/app/public/ && \
     docker compose cp VERSION app:/app/VERSION && \
+    docker compose cp COMMIT app:/app/COMMIT && \
     docker compose cp package.json app:/app/package.json && \
     docker compose exec -T app sh -lc 'echo ok'"
   echo "==> health"
