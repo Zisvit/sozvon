@@ -2568,10 +2568,10 @@ html[data-lite="1"] .topbar { box-shadow: none !important; }
 .setting-toggle+.setting-toggle{border-top:1px solid var(--line)}
 .setting-toggle:hover{background:rgba(255,255,255,.03)}
 .setting-toggle__label{font-size:.88rem;font-weight:600;color:var(--text-soft)}
-.switch{width:42px;height:24px}
+.switch{width:44px;height:24px}
 .switch__track{border-radius:999px}
 .switch__track::after{width:18px;height:18px;top:2px;left:2px}
-.switch input:checked + .switch__track::after{transform:translateX(18px)}
+.switch input:checked + .switch__track::after{transform:translateX(20px)}
 
 /* link compact */
 .link-card--compact .copyrow__input{height:40px;font-size:.8rem}
@@ -3407,7 +3407,7 @@ body.page--room .chat-log:empty + .empty-note{flex:1 1 auto;display:flex;align-i
 .net-metric__k{font-size:10.5px !important}
 .net-metric__v{font-size:12px}
 .tile__kick,.tile__btn{min-height:30px}
-.switch{min-width:48px;min-height:28px}
+.switch{min-width:44px;min-height:24px}
 #bgColorInput{min-height:44px !important;height:44px !important}
 .screen-share-btn,.screen-settings-btn,.screen-preview-btn{min-height:40px}
 .chat-attach{min-width:40px;min-height:40px}
@@ -3699,18 +3699,21 @@ html[data-compact="1"] .stage { gap: 8px; }
 
 /* normal switch toggles */
 .setting-toggle__input[type="checkbox"]{
-  appearance:none; -webkit-appearance:none; width:44px; height:26px; min-width:44px;
-  border-radius:999px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.2);
+  appearance:none; -webkit-appearance:none; width:44px; height:24px; min-width:44px;
+  border-radius:999px; background:rgba(255,255,255,.14); border:1px solid var(--line-strong);
   position:relative; cursor:pointer; outline:none; transition:background .18s ease, border-color .18s ease;
   vertical-align:middle; margin:0; flex:0 0 auto;
 }
 .setting-toggle__input[type="checkbox"]::after{
-  content:""; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%;
-  background:#f3f3f3; box-shadow:0 1px 3px rgba(0,0,0,.35); transition:transform .18s ease, background .18s ease;
+  content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%;
+  background:#e5e5e5; box-shadow:0 2px 6px rgba(0,0,0,.4); transition:transform .18s ease, background .18s ease;
 }
-.setting-toggle__input[type="checkbox"]:checked{ background:rgba(255,255,255,.34); border-color:rgba(255,255,255,.52); }
-.setting-toggle__input[type="checkbox"]:checked::after{ transform:translateX(18px); background:#111; }
-.setting-toggle__input[type="checkbox"]:focus-visible{ outline:2px solid rgba(255,255,255,.72); outline-offset:2px; box-shadow:none; }
+.setting-toggle__input[type="checkbox"]:checked{
+  background:linear-gradient(120deg, rgba(190, 190, 190, 0.75), rgba(156, 156, 156, 0.8));
+  border-color:rgba(190, 190, 190, 0.6);
+}
+.setting-toggle__input[type="checkbox"]:checked::after{ transform:translateX(20px); background:#111111; }
+.setting-toggle__input[type="checkbox"]:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; box-shadow:none; }
 .layout-editor-bar.is-min .layout-editor-bar__inner > span,
 .layout-editor-bar.is-min .layout-editor-bar__actions{display:none !important}
 .layout-editor-bar.is-min .layout-editor-bar__inner{padding:6px 8px; max-width:120px; margin-left:auto}
