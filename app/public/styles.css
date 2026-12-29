@@ -1088,27 +1088,22 @@ svg {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 220px));
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .tile {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   min-width: 0;
-  aspect-ratio: 1 / 1;
+  min-height: 196px;
   padding: 12px;
   border-radius: 16px;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(28, 28, 28, 0.86), rgba(17, 17, 17, 0.86));
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
-  overflow: hidden;
-}
-.tile:not(.tile--self):not(.tile--has-video){
-  aspect-ratio: auto;
-  min-height: 196px;
   overflow: visible;
 }
 
