@@ -1209,7 +1209,7 @@ function initSettings() {
       const v = relayOnlyToggle.checked ? 'relay' : 'all';
       setIcePolicyPref(v);
       toast(v === 'relay' ? 'Только TURN включён. Переподключаю…' : 'Обычный режим сети. Переподключаю…', 'info');
-      try { if (engine) { engine.iceTransportPolicy = v; engine.restartSignaling?.(); } } catch {}
+      try { if (engine) { engine.setIceTransportPolicyPref?.(v); engine.iceTransportPolicy = v; engine.restartSignaling?.(); } } catch {}
     });
   }
 

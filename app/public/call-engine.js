@@ -56,7 +56,11 @@ export class CallEngine {
     this.hostObserver = false;
     this.maxParticipants = 4;
     this.iceServers = [];
-    this.iceTransportPolicy = (iceTransportPolicy === 'relay' || getIcePolicyPref() === 'relay') ? 'relay' : 'all';
+    const pref = (iceTransportPolicy === 'relay' || getIcePolicyPref() === 'relay') ? 'relay' : 'all';
+    this.iceTransportPolicyPref = pref;
+    this.iceTransportPolicy = pref; // effective
+    this._relayFallback = false;
+    this._iceFailCount = 0;
     this.pending = [];
     this.resumeToken = null;
     this.resuming = false;
@@ -191,6 +195,14 @@ export class CallEngine {
   toggleMute() {
     if (this.hostObserver) return;
     this.setMuted(!this.self.muted);
+  }
+
+  setIceTransportPolicyPref(v) {
+    const pref = v === 'relay' ? 'relay' : 'all';
+    this.iceTransportPolicyPref = pref;
+    this._relayFallback = false;
+    this._iceFailCount = 0;
+    this.iceTransportPolicy = pref;
   }
 
   setNoiseSuppression(enabled) {
@@ -437,6 +449,22 @@ export class CallEngine {
   }
 
   /* ------------------------------ websocket ------------------------------ */
+
+  _effectiveIcePolicy() {
+    if (this.iceTransportPolicyPref === 'relay') return 'relay';
+    return this._relayFallback ? 'relay' : 'all';
+  }
+
+  _maybeEnableRelayFallback(reason = '') {
+    if (this.iceTransportPolicyPref === 'relay' || this._relayFallback) return false;
+    this._relayFallback = true;
+    this.iceTransportPolicy = 'relay';
+    this._iceFailCount = 0;
+    this.emit('status', { level: 'bad', text: 'Прямое соединение нестабильно — переключаюсь на TURN…' });
+    // restart peers/connections to apply relay
+    try { this.restartSignaling?.(); } catch {}
+    return true;
+  }
 
   bindNetworkHandlers() {
     if (this._netBound || typeof window === 'undefined') return;
@@ -1586,6 +1614,7 @@ export class CallEngine {
         if (this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 3500);
       } else if (pc.connectionState === 'connected') {
         this._clearPeerDiscTimer(peer.id);
+        this._iceFailCount = 0;
       }
     };
     pc.oniceconnectionstatechange = () => {
@@ -1593,7 +1622,7 @@ export class CallEngine {
       const ice = pc.iceConnectionState;
       if (ice === 'failed' && this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 250);
       else if (ice === 'disconnected' && this.isInitiator(peer.id)) this.scheduleRestart(peer, pc, 3500);
-      else if (ice === 'connected' || ice === 'completed') this._clearPeerDiscTimer(peer.id);
+      else if (ice === 'connected' || ice === 'completed') { this._clearPeerDiscTimer(peer.id); this._iceFailCount = 0; }
     };
     return pc;
   }
@@ -1619,6 +1648,12 @@ export class CallEngine {
       const ice = cur.iceConnectionState;
       if (st === 'connected' || st === 'closed') return;
       if (st !== 'failed' && st !== 'disconnected' && ice !== 'failed' && ice !== 'disconnected') return;
+      if ((st === 'failed' || ice === 'failed') && this.iceTransportPolicyPref !== 'relay' && !this._relayFallback) {
+        this._iceFailCount = (this._iceFailCount || 0) + 1;
+        if (this._iceFailCount >= 2) {
+          if (this._maybeEnableRelayFallback('ice-failed')) return;
+        }
+      }
       if (!this.isInitiator(peer.id)) return;
       this.startOffer(peer, { iceRestart: true });
     }, Math.max(100, delay|0));
