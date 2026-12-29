@@ -31,7 +31,7 @@ const MIME = {
   '.woff2': 'font/woff2',
 };
 const STATIC_EXT = new Set(Object.keys(MIME));
-const STATIC_PATH_RE = /^\/(?:[A-Za-z0-9._-]+|icons\/[A-Za-z0-9._-]+)$/;
+const STATIC_PATH_RE = /^\/(?:[A-Za-z0-9._-]+|(?:icons|fonts)\/[A-Za-z0-9._-]+)$/;
 
 function isObj(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);

@@ -391,10 +391,10 @@ async function loadOpenRooms() {
     if (!rooms.length) {
       block.hidden = false;
       const empty = document.createElement('p');
-      empty.className = 'muted';
+      empty.className = 'muted muted--sm';
       empty.textContent = 'Сейчас нет открытых комнат. Попросите ссылку у хоста.';
       list.appendChild(empty);
-      if (needsRoomSelection && joinSubmit) { joinSubmit.disabled = true; joinSubmit.textContent = 'Нет открытых комнат'; }
+      if (needsRoomSelection && joinSubmit) { joinSubmit.disabled = true; joinSubmit.textContent = 'Попросить доступ'; }
       return;
     }
     block.hidden = false;
@@ -402,10 +402,10 @@ async function loadOpenRooms() {
       if (rooms.length === 1) {
         openRoomId = rooms[0].roomId;
         joinSubmit.disabled = false;
-        joinSubmit.textContent = 'Войти в открытую комнату';
+        joinSubmit.textContent = 'Войти в комнату';
       } else {
         joinSubmit.disabled = true;
-        joinSubmit.textContent = 'Выберите комнату ниже';
+        joinSubmit.textContent = 'Выберите комнату';
       }
     }
     for (const room of rooms) {
@@ -430,7 +430,7 @@ async function loadOpenRooms() {
     err.className = 'muted';
     err.textContent = 'Не удалось загрузить список комнат. Обновите страницу.';
     list.appendChild(err);
-    if (needsRoomSelection && joinSubmit) { joinSubmit.disabled = true; joinSubmit.textContent = 'Не удалось загрузить комнаты'; }
+    if (needsRoomSelection && joinSubmit) { joinSubmit.disabled = true; joinSubmit.textContent = 'Попросить доступ'; }
   }
 }
 
@@ -1063,7 +1063,7 @@ try {
 } catch {}
 if (needsRoomSelection && joinSubmit) {
   joinSubmit.disabled = true;
-  joinSubmit.textContent = 'Выберите открытую комнату';
+  joinSubmit.textContent = 'Попросить доступ';
 }
 function hasGuestResume() {
   try {

@@ -1,5 +1,23 @@
 /* Созвон — единая тёмная тема для панели хоста, пульта и страницы гостя */
 
+/* Шрифт Golos Text (OFL), self-hosted — CSP font-src 'self' */
+@font-face {
+  font-family: "Golos Text";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("fonts/golos-text-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Golos Text";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("fonts/golos-text-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --bg: #070707;
   --bg-soft: #101010;
@@ -24,7 +42,7 @@
   --radius-sm: 12px;
   --shadow: 0 28px 70px -30px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
   --shadow-soft: 0 14px 34px -24px rgba(0,0,0,0.85);
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font: "Golos Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --grad: linear-gradient(120deg, #ffffff 0%, #d4d4d4 52%, #8a8a8a 100%);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-smooth: cubic-bezier(0.22, 0.8, 0.2, 1);
@@ -3839,3 +3857,419 @@ body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 @media (pointer: coarse) {
   .chat-attach, .chat-send, .screen-share-btn, .screen-settings-btn, .screen-preview-btn, .icon-btn, .btn--sm { min-height: 44px; }
 }
+
+/* ==========================================================================
+   v1.3.90 — Redesign: тёплый ember-акцент, Golos Text, компактные экраны
+   ========================================================================== */
+
+/* 1. Общие семантические токены (для всех палитр) */
+:root {
+  --bg-elev: rgba(24, 24, 24, 0.94);
+  --bg-elev-2: rgba(32, 32, 32, 0.96);
+  --panel: rgba(20, 20, 20, 0.82);
+  --panel-strong: rgba(28, 28, 28, 0.94);
+  --danger: #ff9a80;
+  --danger-soft: rgba(255, 120, 95, 0.12);
+  --warn: #f0b35a;
+  --warn-soft: rgba(240, 179, 90, 0.10);
+  --ok: #8fd9a4;
+  --ok-soft: rgba(143, 217, 164, 0.10);
+  --shadow: 0 28px 70px -30px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --shadow-soft: 0 14px 34px -24px rgba(0, 0, 0, 0.85);
+}
+
+/* 2. Палитра по умолчанию / graphite: тёплый янтарный ember */
+:root[data-palette="graphite"],
+:root:not([data-palette]) {
+  --bg: #0a0806;
+  --bg-2: #12100d;
+  --bg-soft: #13100d;
+  --bg-elev: rgba(30, 25, 19, 0.94);
+  --bg-elev-2: rgba(38, 32, 24, 0.96);
+  --surface: #1b1610;
+  --surface-2: #241d15;
+  --surface-3: #2d2419;
+  --panel: rgba(26, 21, 16, 0.84);
+  --panel-strong: rgba(36, 29, 21, 0.95);
+  --line: rgba(255, 214, 160, 0.12);
+  --line-strong: rgba(255, 210, 150, 0.28);
+  --text: #f7f1e8;
+  --text-soft: #d8cbbb;
+  --muted: #a1937f;
+  --accent: #f0b35a;
+  --accent-2: #ffd28f;
+  --accent-3: #c98a3c;
+  --accent-soft: rgba(240, 179, 90, 0.14);
+  --warn: #f0b35a;
+  --warn-soft: rgba(240, 179, 90, 0.10);
+  --ok: #8fd9a4;
+  --ok-soft: rgba(143, 217, 164, 0.10);
+  --grad: linear-gradient(120deg, #ffd99a 0%, #f2b45c 55%, #d98f35 100%);
+  --shadow: 0 30px 70px -32px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 220, 170, 0.07) inset;
+  --shadow-soft: 0 16px 36px -24px rgba(0, 0, 0, 0.9);
+}
+
+/* Градиент кнопок для остальных палитр — следует их акценту */
+:root[data-palette="amber"],
+:root[data-palette="ocean"],
+:root[data-palette="forest"],
+:root[data-palette="rose"],
+:root[data-palette="custom"] {
+  --grad: linear-gradient(120deg, var(--accent-2), var(--accent));
+  --accent-3: var(--accent);
+}
+
+/* 3. Фон: тёплый по умолчанию, тонированный для остальных палитр */
+html:not([data-palette]) body,
+html[data-palette="graphite"] body,
+html[data-palette="amber"] body {
+  background:
+    radial-gradient(1100px 640px at 14% -12%, rgba(240, 179, 90, 0.13), transparent 62%),
+    radial-gradient(820px 520px at 90% 0%, rgba(255, 120, 70, 0.07), transparent 66%),
+    radial-gradient(900px 600px at 50% 120%, rgba(240, 179, 90, 0.05), transparent 70%),
+    linear-gradient(180deg, #13100c 0%, #0a0806 46%, #060504 100%) !important;
+}
+html[data-palette="ocean"] body {
+  background:
+    radial-gradient(1100px 640px at 14% -12%, rgba(123, 200, 255, 0.14), transparent 62%),
+    radial-gradient(900px 600px at 50% 120%, rgba(123, 200, 255, 0.06), transparent 70%),
+    linear-gradient(180deg, #0f151d 0%, #0a0e13 46%, #06080a 100%) !important;
+}
+html[data-palette="forest"] body {
+  background:
+    radial-gradient(1100px 640px at 14% -12%, rgba(143, 209, 154, 0.13), transparent 62%),
+    radial-gradient(900px 600px at 50% 120%, rgba(143, 209, 154, 0.05), transparent 70%),
+    linear-gradient(180deg, #101712 0%, #0a0f0c 46%, #050706 100%) !important;
+}
+html[data-palette="rose"] body {
+  background:
+    radial-gradient(1100px 640px at 14% -12%, rgba(242, 166, 194, 0.13), transparent 62%),
+    radial-gradient(900px 600px at 50% 120%, rgba(242, 166, 194, 0.05), transparent 70%),
+    linear-gradient(180deg, #181114 0%, #0f0a0d 46%, #070506 100%) !important;
+}
+
+/* 4. Стеклянные поверхности */
+.panel, .card, .stage, .modal__dialog, .settings-dialog, .dialog, .room-settings {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025)) !important;
+  border-color: var(--line) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(120%) !important;
+  backdrop-filter: blur(18px) saturate(120%) !important;
+}
+.card { box-shadow: var(--shadow); }
+.panel:hover, .card:hover { border-color: var(--line-strong) !important; }
+#settingsDialog.modal {
+  background: linear-gradient(180deg, rgba(28, 26, 23, 0.72), rgba(12, 11, 9, 0.62)) !important;
+}
+.stage {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)) !important;
+}
+
+.eyebrow { color: var(--accent); letter-spacing: 0.13em; }
+.hint { color: var(--muted); }
+.hint svg { color: var(--accent); opacity: 0.85; }
+::selection { background: var(--accent-soft); color: var(--text); }
+
+:focus-visible { outline-color: var(--accent-2); }
+.btn:focus-visible, .icon-btn:focus-visible, .field__input:focus-visible, .field__textarea:focus-visible,
+.chat__input:focus-visible, .bg-presets .btn:focus-visible, .avatar-pick:focus-visible,
+.chat-input:focus-visible, .copyrow__input:focus-visible, .limit-picker__select:focus-visible,
+.palette-swatch:focus-visible, .open-room-item:focus-visible, .palette-rgb__input:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+/* 5. Кнопки */
+.btn { border-radius: 12px; }
+.btn--primary {
+  color: #14110d;
+  background: var(--grad);
+  border-color: transparent;
+  box-shadow: 0 12px 28px -14px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn--primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  box-shadow: 0 16px 34px -14px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.btn--secondary {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.btn--secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--accent);
+}
+.btn--ghost { color: var(--text-soft); }
+.btn--ghost:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--line-strong);
+}
+.btn--danger {
+  color: #ffd9d1;
+  background: linear-gradient(120deg, rgba(255, 120, 95, 0.26), rgba(200, 70, 50, 0.18));
+  border-color: rgba(255, 130, 105, 0.5);
+  box-shadow: 0 12px 26px -16px rgba(255, 110, 80, 0.5);
+}
+.btn--danger:hover:not(:disabled) {
+  filter: none;
+  background: linear-gradient(120deg, rgba(255, 120, 95, 0.34), rgba(200, 70, 50, 0.24));
+  border-color: rgba(255, 140, 115, 0.62);
+}
+.btn--danger-ghost {
+  color: #ffb3a5;
+  background: rgba(255, 120, 95, 0.1);
+  border-color: rgba(255, 130, 105, 0.28);
+}
+.btn--danger-ghost:hover:not(:disabled) {
+  background: rgba(255, 120, 95, 0.16);
+  border-color: rgba(255, 130, 105, 0.42);
+}
+.icon-btn {
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--line);
+}
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+/* 6. Поля, свитчи, тумблеры, палитра */
+.field__control input,
+.copyrow__input,
+.chat-input,
+.limit-picker__select {
+  background: rgba(0, 0, 0, 0.34);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.field__control input::placeholder,
+.chat-input::placeholder { color: var(--muted); }
+.field__control input:focus,
+.copyrow__input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.chat-input:hover { border-color: var(--accent-3); }
+.chat-input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.switch__track {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.switch__track::after {
+  background: #f5f1ea;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.switch input:checked + .switch__track {
+  background: var(--grad);
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px -6px var(--accent-soft);
+}
+.switch input:checked + .switch__track::after { background: #1a1410; }
+.switch input:focus-visible + .switch__track { outline-color: var(--accent-2); }
+
+.setting-toggle__input[type="checkbox"] {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.setting-toggle__input[type="checkbox"]::after { background: #f5f1ea; }
+.setting-toggle__input[type="checkbox"]:checked {
+  background: var(--grad);
+  border-color: var(--accent);
+}
+.setting-toggle__input[type="checkbox"]:checked::after { background: #1a1410; }
+.setting-toggle__input[type="checkbox"]:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); }
+.setting-toggle--inline { background: rgba(255, 255, 255, 0.04); }
+
+.palette-swatch[data-palette="graphite"] { background: linear-gradient(135deg, #1b1611, #f0b35a); }
+.palette-swatch.is-active {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.palette-rgb { background: rgba(255, 255, 255, 0.04); border-color: var(--line); }
+
+/* 7. Бейджи и индикаторы связи */
+.badge--ok { color: #c6efd1; background: var(--ok-soft); border-color: rgba(143, 217, 164, 0.28); }
+.badge--live { color: var(--accent-2); background: var(--accent-soft); border-color: var(--accent); }
+
+.net-pill[data-quality="good"] { border-color: rgba(143, 217, 164, 0.32); color: #c6efd1; }
+.net-pill[data-quality="good"] .net-pill__dot { background: #8fd9a4; box-shadow: 0 0 0 3px rgba(143, 217, 164, 0.16); }
+.net-pill[data-quality="ok"] { border-color: rgba(240, 179, 90, 0.34); color: var(--accent-2); }
+.net-pill[data-quality="ok"] .net-pill__dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.net-pill[data-quality="poor"] { border-color: rgba(255, 138, 110, 0.38); color: #ffbcab; }
+.net-pill[data-quality="poor"] .net-pill__dot { background: #ff8a6e; box-shadow: 0 0 0 3px rgba(255, 138, 110, 0.16); }
+.net-pill[data-quality="offline"] { border-color: var(--line); color: var(--muted); }
+.net-pill[data-quality="offline"] .net-pill__dot { background: #8b8175; box-shadow: none; }
+.net-pill[data-quality="waiting"],
+.net-pill[data-quality="connecting"] {
+  border-color: var(--accent);
+  color: var(--text-soft);
+  background: var(--accent-soft);
+}
+.net-pill[data-quality="waiting"] .net-pill__dot,
+.net-pill[data-quality="connecting"] .net-pill__dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  animation: pulse-dot 1.2s ease-in-out infinite;
+}
+
+/* 8. Дашборд хоста */
+.room-card { min-height: 0; justify-content: flex-start; }
+.room-active__head { align-items: center; gap: 12px 16px; }
+.room-empty { padding: 16px 8px; }
+.room-empty__icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 20px;
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+.room-actions--compact { gap: 8px; }
+.room-actions--compact .btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 0.86rem;
+  border-radius: 11px;
+}
+.room-actions--compact .btn--primary,
+.room-actions .btn--primary { flex: 0 1 auto; }
+.room-actions--compact .limit-picker__select { min-height: 40px; padding: 8px 10px; }
+.room-actions--compact .setting-toggle--inline { min-height: 40px; padding: 6px 10px; }
+
+.room-item {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: var(--line);
+  border-radius: 18px;
+  padding: 16px 18px;
+  gap: 10px;
+}
+.room-item__head { align-items: center; }
+.room-item__title { font-size: 1.08rem; letter-spacing: -0.01em; }
+.room-item__meta { font-size: 0.82rem; color: var(--muted); gap: 6px 10px; }
+.room-item__id {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  opacity: 1;
+}
+.room-item__people { margin-top: 2px; font-size: 0.84rem; }
+@media (min-width: 1180px) {
+  .dash-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+}
+
+/* 9. Пустые состояния и чат */
+.empty-note {
+  border: 0;
+  background: rgba(255, 255, 255, 0.035);
+  border-radius: 14px;
+  padding: 14px 12px;
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.empty-note--sm { padding: 9px 10px; font-size: 0.8rem; background: transparent; }
+#emptyTilesNote {
+  margin: 0 !important;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-soft);
+  font-size: 0.84rem;
+}
+body.page--room .chat-log:empty + .empty-note {
+  background: transparent;
+  border: 0;
+  padding: 16px 8px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+#pendingEmpty {
+  margin: 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 0.82rem;
+}
+
+/* 10. Сцена, плитки, сообщения */
+.tiles { min-height: 0 !important; }
+.tile {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.03));
+  border-color: var(--line);
+}
+.tile--self { border-color: var(--line-strong); }
+.tile--host::before { background: radial-gradient(420px 160px at 50% -20%, var(--accent-soft), transparent 70%); }
+.tile--speaking {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px var(--accent-soft), 0 0 24px var(--accent-soft);
+}
+.avatar { background: var(--grad); color: #14110d; }
+.mic-btn[aria-pressed="true"] {
+  color: #ffb3a5;
+  border-color: rgba(255, 130, 105, 0.45);
+  background: rgba(255, 120, 95, 0.14);
+}
+.chat-msg { background: rgba(255, 255, 255, 0.045); border-color: var(--line); }
+.chat-msg--self { background: var(--accent-soft); border-color: var(--accent); }
+.chat-msg__time { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Комната на мобиле: без провала сцены, чат-форма в одну строку */
+body.page--room .stage-column .stage { min-height: 0 !important; }
+body.page--room .stage .tiles { min-height: 0 !important; }
+@media (max-width: 980px) {
+  body.page--room .stage-column .stage,
+  .stage-column .stage { min-height: 0 !important; }
+  .stage-column .stage .tiles,
+  body.page--room .stage .tiles { min-height: 0 !important; }
+}
+.chat-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.chat-form .chat-input { flex: 1 1 auto; min-width: 0; }
+.chat-form .chat-send,
+.chat-form .chat-attach { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .chat-form { grid-template-columns: none; flex-wrap: nowrap; }
+  .chat-form .chat-send { width: auto; min-width: 44px; padding-left: 12px; padding-right: 12px; }
+}
+
+/* 11. Вход гостя */
+.card--auth, .card--waiting { max-width: 440px; }
+.auth-mark {
+  color: var(--accent-2);
+  background: radial-gradient(circle at 30% 20%, var(--accent-soft), transparent 72%);
+  border-color: var(--accent);
+}
+.open-rooms { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.open-rooms__list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.open-room-item {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* 12. Настройки и исходники */
+.source-box { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.source-box__link { color: var(--accent-2); font-weight: 600; }
+#settingsDialog .settings-list { background: rgba(255, 255, 255, 0.03); border-color: var(--line); }
+
+/* 13. Мелкая полировка */
+.brand__mark { color: #14110d; }
+.stat { background: rgba(255, 255, 255, 0.035); border-color: var(--line); }
+.request { background: rgba(255, 255, 255, 0.035); }
+.snow-cap { filter: drop-shadow(0 2px 2px rgba(200, 225, 250, 0.09)); }
