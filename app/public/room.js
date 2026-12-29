@@ -61,6 +61,7 @@ document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
 
 const pill = $('#connPill');
 const connBanner = $('#connBanner');
+const connBannerText = connBanner;
 const audioBanner = $('#audioBanner');
 const pendingList = $('#pendingList');
 const pendingCount = $('#pendingCount');
