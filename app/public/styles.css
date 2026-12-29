@@ -4839,3 +4839,48 @@ html[data-lite="1"] .bg-scene__orbs{ animation:none !important; }
   from { opacity: .01; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Full layout editor: hide/move any block */
+.layout-block-editable{
+  position: relative;
+  outline: 1px dashed rgba(255,255,255,.22);
+  outline-offset: 2px;
+}
+.layout-block-bar{
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: rgba(0,0,0,.72);
+  border: 1px solid rgba(255,255,255,.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 11px;
+}
+.layout-block-bar__label{ color:#d4d4d4; font-size:11px; white-space:nowrap; }
+.layout-block-bar__btn{
+  border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.06);
+  color:#f5f5f5;
+  border-radius:8px;
+  padding:3px 7px;
+  font-size:10px;
+  cursor:pointer;
+}
+.layout-block-bar__btn:hover{ background:rgba(255,255,255,.12); }
+html.layout-edit .layout-hidden-block{
+  opacity: .45;
+  filter: grayscale(.4);
+}
+html:not(.layout-edit) .layout-hidden-block{ display:none !important; }
+.topbar .layout-block-bar{ top: calc(100% + 6px); right: 0; }
+.topbar .layout-block-editable{ z-index: 40; }
+.layout-block-bar__btn{ white-space:nowrap; }
+html.layout-edit .topbar,
+html.layout-edit .topbar__actions,
+html.layout-edit .topbar__inner { overflow: visible !important; }

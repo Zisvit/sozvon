@@ -1019,17 +1019,20 @@ const LAYOUT_DEFAULT = {
   preset: 'classic', showChat: true, showScreen: true, showMetrics: true, swap: false,
   sidebarWidth: 0, chatHeight: 0, chatWidth: 0, stageHeight: 0, stageWidth: 0, sidebarHeight: 0, stack: false, editMode: false, free: false,
   order: { stage: 1, chat: 2, sidebar: 3 },
-  pos: { stage:{l:20,t:20,w:700,h:420}, chat:{l:20,t:460,w:700,h:260}, sidebar:{l:740,t:20,w:340,h:700} }
+  pos: { stage:{l:20,t:20,w:700,h:420}, chat:{l:20,t:460,w:700,h:260}, sidebar:{l:740,t:20,w:340,h:700} },
+  hidden: {},
+  blockOrder: {},
 };
+function _mergeObj(base, raw){ return { ...(base||{}), ...((raw && typeof raw==='object') ? raw : {}) }; }
 export function getLayoutPrefs() {
   try {
     const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {};
-    return { ...LAYOUT_DEFAULT, ...raw, order: { ...LAYOUT_DEFAULT.order, ...(raw.order || {}) }, pos: { ...LAYOUT_DEFAULT.pos, ...(raw.pos||{}), stage:{...LAYOUT_DEFAULT.pos.stage,...((raw.pos||{}).stage||{})}, chat:{...LAYOUT_DEFAULT.pos.chat,...((raw.pos||{}).chat||{})}, sidebar:{...LAYOUT_DEFAULT.pos.sidebar,...((raw.pos||{}).sidebar||{})} } };
-  } catch { return { ...LAYOUT_DEFAULT }; }
+    return { ...LAYOUT_DEFAULT, ...raw, order: _mergeObj(LAYOUT_DEFAULT.order, raw.order), hidden: _mergeObj({}, raw.hidden), blockOrder: _mergeObj({}, raw.blockOrder), pos: { ...LAYOUT_DEFAULT.pos, ...(raw.pos||{}), stage:{...LAYOUT_DEFAULT.pos.stage,...((raw.pos||{}).stage||{})}, chat:{...LAYOUT_DEFAULT.pos.chat,...((raw.pos||{}).chat||{})}, sidebar:{...LAYOUT_DEFAULT.pos.sidebar,...((raw.pos||{}).sidebar||{})} } };
+  } catch { return { ...LAYOUT_DEFAULT, hidden:{}, blockOrder:{} }; }
 }
 export function setLayoutPrefs(patch) {
   const cur = getLayoutPrefs();
-  const next = { ...cur, ...(patch || {}), order: { ...cur.order, ...((patch || {}).order || {}) }, pos: { ...cur.pos, ...((patch||{}).pos||{}), stage:{...cur.pos.stage,...(((patch||{}).pos||{}).stage||{})}, chat:{...cur.pos.chat,...(((patch||{}).pos||{}).chat||{})}, sidebar:{...cur.pos.sidebar,...(((patch||{}).pos||{}).sidebar||{})} } };
+  const next = { ...cur, ...(patch || {}), order: _mergeObj(cur.order, (patch || {}).order), hidden: _mergeObj(cur.hidden, (patch || {}).hidden), blockOrder: _mergeObj(cur.blockOrder, (patch || {}).blockOrder), pos: { ...cur.pos, ...((patch||{}).pos||{}), stage:{...cur.pos.stage,...(((patch||{}).pos||{}).stage||{})}, chat:{...cur.pos.chat,...(((patch||{}).pos||{}).chat||{})}, sidebar:{...cur.pos.sidebar,...(((patch||{}).pos||{}).sidebar||{})} } };
   try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch {}
   applyLayoutPrefs(next);
   return next;
@@ -1100,6 +1103,52 @@ export function applyLayoutPrefs(prefs = getLayoutPrefs()) {
   }
   document.documentElement.classList.toggle('layout-edit', !!p.editMode);
   document.documentElement.classList.toggle('layout-free', !!free);
+  applyCustomBlocks(p);
+}
+
+const CUSTOM_BLOCK_DEFS = [
+  { id:'top.brand', sel:'.topbar .brand', label:'Лого' },
+  { id:'top.net', sel:'#netQuality', label:'Пинг/связь' },
+  { id:'top.timer', sel:'#elapsed', label:'Таймер' },
+  { id:'top.settings', sel:'#settingsBtn', label:'Настройки' },
+  { id:'top.logout', sel:'#logoutBtn, .topbar__logout', label:'Выход' },
+  { id:'stage.main', sel:'.stage', label:'Участники/сцена' },
+  { id:'stage.chat', sel:'.chat-card', label:'Чат' },
+  { id:'side.controls', sel:'.controls-card', label:'Управление' },
+  { id:'side.requests', sel:'.requests-card', label:'Заявки' },
+  { id:'side.link', sel:'.link-card', label:'Ссылка гостя' },
+  { id:'side.end', sel:'#endRoomBtn', label:'Кнопка завершить' },
+  { id:'side.metrics', sel:'#netMetrics', label:'Метрики' },
+  { id:'side.screen', sel:'.screen-share-block', label:'Демонстрация экрана' },
+];
+function getCustomBlocks() {
+  return CUSTOM_BLOCK_DEFS.map(d => ({ ...d, el: document.querySelector(d.sel) })).filter(x => x.el);
+}
+function applyCustomBlocks(p) {
+  const hidden = (p && p.hidden) || {};
+  const order = (p && p.blockOrder) || {};
+  for (const b of getCustomBlocks()) {
+    const isHidden = !!hidden[b.id];
+    b.el.dataset.layoutBlock = b.id;
+    b.el.classList.toggle('layout-hidden-block', isHidden);
+    if (isHidden && !p.editMode) { b.el.style.display = 'none'; b.el.setAttribute('aria-hidden','true'); }
+    else { if (b.el.style.display === 'none') b.el.style.display = ''; b.el.removeAttribute('aria-hidden'); }
+    if (order[b.id] != null) b.el.style.order = String(order[b.id]);
+  }
+  // sidebar children order
+  const side = document.querySelector('.sidebar');
+  if (side) {
+    const kids = Array.from(side.children).filter(el => el.dataset.layoutBlock);
+    kids.sort((a,b)=> (Number(order[a.dataset.layoutBlock]||999)-Number(order[b.dataset.layoutBlock]||999)));
+    for (const k of kids) side.appendChild(k);
+  }
+  // topbar actions order
+  const top = document.querySelector('.topbar__actions');
+  if (top) {
+    const kids = Array.from(top.children).filter(el => el.dataset.layoutBlock);
+    kids.sort((a,b)=> (Number(order[a.dataset.layoutBlock]||999)-Number(order[b.dataset.layoutBlock]||999)));
+    for (const k of kids) top.appendChild(k);
+  }
 }
 
 function ensureEditorBar() {
@@ -1157,6 +1206,57 @@ function markEditableBlocks(on) {
     }
     if (!on && handle) handle.remove();
     bindDragBlock(el, key);
+  }
+  markCustomBlocks(on);
+}
+
+function markCustomBlocks(on) {
+  const blocks = getCustomBlocks();
+  for (const b of blocks) {
+    b.el.classList.toggle('layout-block-editable', !!on);
+    let bar = b.el.querySelector(':scope > .layout-block-bar');
+    if (on && !bar) {
+      bar = document.createElement('div');
+      bar.className = 'layout-block-bar';
+      const label = document.createElement('span');
+      label.className = 'layout-block-bar__label';
+      label.textContent = b.label;
+      const hideBtn = document.createElement('button');
+      hideBtn.type = 'button'; hideBtn.className = 'layout-block-bar__btn'; hideBtn.dataset.blockAction='toggle';
+      const leftBtn = document.createElement('button');
+      leftBtn.type = 'button'; leftBtn.className = 'layout-block-bar__btn'; leftBtn.dataset.blockAction='up'; leftBtn.textContent='←';
+      const rightBtn = document.createElement('button');
+      rightBtn.type = 'button'; rightBtn.className = 'layout-block-bar__btn'; rightBtn.dataset.blockAction='down'; rightBtn.textContent='→';
+      bar.append(label, leftBtn, rightBtn, hideBtn);
+      bar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-block-action]');
+        if (!btn) return;
+        e.preventDefault(); e.stopPropagation();
+        const action = btn.dataset.blockAction;
+        const prefs = getLayoutPrefs();
+        if (action === 'toggle') {
+          const hidden = { ...(prefs.hidden||{}) };
+          hidden[b.id] = !hidden[b.id];
+          setLayoutPrefs({ hidden });
+        } else if (action === 'up' || action === 'down') {
+          const order = { ...(prefs.blockOrder||{}) };
+          const cur = Number(order[b.id] || 100);
+          order[b.id] = cur + (action === 'down' ? 1 : -1);
+          setLayoutPrefs({ blockOrder: order });
+        }
+        syncLayoutControls();
+        markCustomBlocks(true);
+      });
+      b.el.appendChild(bar);
+    }
+    if (bar) {
+      const hidden = !!(getLayoutPrefs().hidden||{})[b.id];
+      const hideBtn = bar.querySelector('[data-block-action="toggle"]');
+      if (hideBtn) hideBtn.textContent = hidden ? 'Показать' : 'Скрыть';
+      bar.querySelector('.layout-block-bar__label').textContent = b.label + (hidden ? ' (скрыт)' : '');
+    }
+    if (!on && bar) bar.remove();
+    if (!on) b.el.classList.remove('layout-block-editable');
   }
 }
 
