@@ -466,13 +466,34 @@ function initSettings() {
 initSettings();
 
 async function loadVersion() {
+  let version = '';
+  let commit = '';
   try {
     const { res, data } = await api('/api/version');
     if (res.ok && data?.version) {
+      version = data.version;
+      commit = data.commit || '';
       const el = document.getElementById('appVersion');
-      if (el) el.textContent = `v${data.version}${data.commit ? ` (${data.commit})` : ''}`;
+      if (el) el.textContent = `v${version}${commit ? ` (${commit})` : ''}`;
     }
   } catch {}
+  try {
+    const { res, data } = await api('/api/source-info');
+    if (res.ok && data) {
+      if (!version && data.version) version = data.version;
+      if (!commit && data.commit) commit = data.commit;
+      const sc = document.getElementById('sourceCommit');
+      if (sc) sc.textContent = `sozvon · ${data.branch || 'main'}${commit ? ' · ' + commit : ''}`;
+      const sr = document.getElementById('sourceRepoLink');
+      if (sr) {
+        const url = (data.url && /^https?:/i.test(data.url)) ? data.url : sr.getAttribute('href');
+        if (url && /^https?:/i.test(url)) { sr.href = url; sr.hidden = false; }
+        else sr.hidden = true;
+      }
+    }
+  } catch {}
+  const sv = document.getElementById('settingsVersion');
+  if (sv) sv.textContent = version ? `v${version}${commit ? ` (${commit})` : ''}` : '—';
 }
 loadVersion();
 loadMe();

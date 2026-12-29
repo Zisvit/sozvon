@@ -458,7 +458,15 @@ function showEntry({ clearError = true } = {}) {
   setWaitingError('');
 }
 
-function showWaiting(name, { statusText = 'Отправляем заявку хосту…' } = {}) {
+function showWaiting(name, { statusText = 'Отправляем заявку хосту…', open = false } = {}) {
+  const wEyebrow = $('#waitingEyebrow');
+  const wTitle = $('#waitingTitle');
+  const wDesc = $('#waitingDesc');
+  if (wEyebrow) wEyebrow.textContent = open ? 'Открытая комната' : 'Заявка отправлена';
+  if (wTitle) wTitle.textContent = open ? 'Подключаемся к комнате' : 'Ожидаем подтверждение хоста';
+  if (wDesc) wDesc.textContent = open
+    ? 'Открытая комната — подтверждение хоста не требуется. Звонок начнётся автоматически, не закрывайте вкладку.'
+    : 'Как только хост примет заявку, звонок начнётся автоматически. Не закрывайте эту вкладку.';
   inCall = false;
   entryView.hidden = true;
   waitingView.hidden = false;
@@ -863,7 +871,7 @@ function startJoinWithName(name, { manual = false } = {}) {
   });
   fileShare.bind($('#fileInput'), $('#fileAttachBtn'), $('.chat-card'));
   const openJoin = !!(openRoomId && !token);
-  showWaiting(name, { statusText: openJoin ? 'Подключаемся к открытой комнате…' : 'Отправляем заявку хосту…' });
+  showWaiting(name, { statusText: openJoin ? 'Подключаемся к открытой комнате…' : 'Отправляем заявку хосту…', open: openJoin });
   announce(openJoin ? 'Подключаемся к открытой комнате…' : 'Заявка отправлена. Ждём ответа хоста.');
   try {
     inst.startGuest();
@@ -1071,7 +1079,14 @@ if (!token && !isPublicJoin && !isOpenJoin) {
   // Auto-resume after hard reload (Ctrl+F5) to avoid dropping from the call.
   // Small delay lets server process the old WS close before we send guest.resume.
   const savedName = (() => { try { return (getProfile().name || '').trim().replace(/\s+/g,' ').slice(0,32); } catch { return ''; } })() || 'Гость';
-  showWaiting(savedName, { statusText: 'Восстанавливаем подключение…' });
+  const restoreOpen = !!(openRoomId && !token);
+  showWaiting(savedName, { statusText: 'Восстанавливаем подключение…', open: restoreOpen });
+  try {
+    const wEyebrow = $('#waitingEyebrow');
+    const wTitle = $('#waitingTitle');
+    if (wEyebrow) wEyebrow.textContent = 'Подключение';
+    if (wTitle) wTitle.textContent = 'Восстанавливаем соединение';
+  } catch {}
   setWaitingError('');
   setTimeout(() => startJoinWithName(savedName), 700);
 } else {

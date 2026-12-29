@@ -278,3 +278,40 @@ test('hostEnd ends session for everyone but keeps room', () => {
   assert.equal(guest.last('room.closed').reason, 'host_ended');
   assert.equal(guest.closed.code, 4003);
 });
+
+test('setRoomOpen toggles open flag for existing room only', () => {
+  const rooms = makeRooms();
+  const room = rooms.createRoom();
+  assert.equal(rooms.getRoomSummary(room.id).open, false);
+  const updated = rooms.setRoomOpen(room.id, true);
+  assert.equal(updated.open, true);
+  assert.equal(rooms.getRoomSummary(room.id).open, true);
+  assert.equal(rooms.listOpenRooms().length, 1);
+  rooms.setRoomOpen(room.id, false);
+  assert.equal(rooms.listOpenRooms().length, 0);
+  assert.equal(rooms.setRoomOpen('room_missing', true), null);
+});
+
+test('open room guest joins by roomId without host approval', () => {
+  const rooms = makeRooms();
+  const room = rooms.createRoom(4, { open: true });
+  const host = makeClient(true);
+  rooms.hostAttach(host, room.id);
+  const guest = makeClient();
+  rooms.guestJoin(guest, { roomId: room.id, name: 'Открытый гость' });
+  const accepted = guest.last('join.accepted');
+  assert.ok(accepted, 'guest must be accepted immediately');
+  assert.equal(accepted.participants.length, 1);
+  assert.equal(guest.last('join.pending'), undefined);
+  assert.equal(host.last('join.request'), undefined, 'host must not get approval request for open room');
+  assert.equal(rooms.getRoomSummary(room.id).approvedGuests, 1);
+});
+
+test('closed room guest join by roomId is declined as invalid_link', () => {
+  const rooms = makeRooms();
+  const room = rooms.createRoom(4, { open: false });
+  const guest = makeClient();
+  rooms.guestJoin(guest, { roomId: room.id, name: 'Закрытый гость' });
+  assert.equal(guest.last('join.declined').reason, 'invalid_link');
+  assert.equal(guest.last('join.accepted'), undefined);
+});

@@ -318,7 +318,7 @@ export class RoomManager {
   }
 
   setRoomOpen(roomId, open) {
-    const room = this.getRoom(roomId);
+    const room = this.getRoomById(roomId);
     if (!room) return null;
     room.open = !!open;
     this._saveState();
@@ -618,7 +618,7 @@ export class RoomManager {
     // Token join (private link) OR open-room join by roomId.
     let room = token ? this.getRoomByToken(token) : null;
     if (!room && requestedRoomId) {
-      const candidate = this.getRoom(requestedRoomId);
+      const candidate = this.getRoomById(requestedRoomId);
       if (candidate && candidate.open) room = candidate;
     }
     if (!room) {

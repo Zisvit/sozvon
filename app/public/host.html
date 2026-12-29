@@ -23,12 +23,14 @@
       <span class="brand__name">Курилка</span>
       <span class="brand__tag">панель Zisvit</span>
     </a>
-    <div class="topbar__actions" id="topbarAuthed" hidden>
-      <span class="badge badge--ok"><span class="dot" aria-hidden="true"></span>Zisvit</span>
-      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Настройки" title="Настройки">
+    <div class="topbar__actions">
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Настройки" aria-haspopup="dialog" aria-controls="settingsDialog" title="Настройки">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
-      <button class="btn btn--ghost btn--sm" id="logoutBtn" type="button">Выйти</button>
+      <span class="topbar__authed" id="topbarAuthed" hidden>
+        <span class="badge badge--ok"><span class="dot" aria-hidden="true"></span>Zisvit</span>
+        <button class="btn btn--ghost btn--sm" id="logoutBtn" type="button">Выйти</button>
+      </span>
     </div>
   </header>
 
@@ -202,6 +204,14 @@
         <label class="setting-toggle"><span class="setting-toggle__label">Лёгкий режим</span><input id="liteModeToggle" class="setting-toggle__input" type="checkbox"></label>
         <label class="setting-toggle"><span class="setting-toggle__label">Снег на панелях</span><input id="snowCapsToggle" class="setting-toggle__input" type="checkbox"></label>
         <label class="setting-toggle"><span class="setting-toggle__label">Крупный текст</span><input id="bigTextToggle" class="setting-toggle__input" type="checkbox"></label>
+        <div class="setting-toggle setting-toggle--stack source-box mt-12">
+          <span class="setting-toggle__label">Исходный код</span>
+          <div class="source-box__meta">
+            <span id="sourceCommit" class="source-box__commit">sozvon</span>
+            <a id="sourceRepoLink" class="source-box__link" href="https://github.com/zisvit/sozvon" target="_blank" rel="noopener noreferrer">Открыть репозиторий ↗</a>
+          </div>
+          <p class="muted muted--sm settings-version">Версия: <span id="settingsVersion">—</span></p>
+        </div>
       </div>
     </div>
   </dialog>
