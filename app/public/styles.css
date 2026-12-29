@@ -3878,35 +3878,35 @@ body { padding-bottom: env(safe-area-inset-bottom, 0px); }
   --shadow-soft: 0 14px 34px -24px rgba(0, 0, 0, 0.85);
 }
 
-/* 2. Палитра по умолчанию / graphite: тёплый янтарный ember */
+/* 2. Палитра по умолчанию / graphite: нейтральная с мягким тёплым акцентом */
 :root[data-palette="graphite"],
 :root:not([data-palette]) {
-  --bg: #0a0806;
-  --bg-2: #12100d;
-  --bg-soft: #13100d;
-  --bg-elev: rgba(30, 25, 19, 0.94);
-  --bg-elev-2: rgba(38, 32, 24, 0.96);
-  --surface: #1b1610;
-  --surface-2: #241d15;
-  --surface-3: #2d2419;
-  --panel: rgba(26, 21, 16, 0.84);
-  --panel-strong: rgba(36, 29, 21, 0.95);
-  --line: rgba(255, 214, 160, 0.12);
-  --line-strong: rgba(255, 210, 150, 0.28);
-  --text: #f7f1e8;
-  --text-soft: #d8cbbb;
-  --muted: #a1937f;
-  --accent: #f0b35a;
-  --accent-2: #ffd28f;
-  --accent-3: #c98a3c;
-  --accent-soft: rgba(240, 179, 90, 0.14);
-  --warn: #f0b35a;
-  --warn-soft: rgba(240, 179, 90, 0.10);
+  --bg: #0b0b0a;
+  --bg-2: #121211;
+  --bg-soft: #131312;
+  --bg-elev: rgba(28, 28, 27, 0.94);
+  --bg-elev-2: rgba(36, 36, 35, 0.96);
+  --surface: #191918;
+  --surface-2: #212120;
+  --surface-3: #2a2a28;
+  --panel: rgba(24, 24, 23, 0.84);
+  --panel-strong: rgba(34, 34, 33, 0.95);
+  --line: rgba(255, 255, 255, 0.10);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --text: #f5f3ef;
+  --text-soft: #d6d2cb;
+  --muted: #9d9891;
+  --accent: #d7b06a;
+  --accent-2: #e8c98a;
+  --accent-3: #b88943;
+  --accent-soft: rgba(215, 176, 106, 0.12);
+  --warn: #d7b06a;
+  --warn-soft: rgba(215, 176, 106, 0.10);
   --ok: #8fd9a4;
   --ok-soft: rgba(143, 217, 164, 0.10);
-  --grad: linear-gradient(120deg, #ffd99a 0%, #f2b45c 55%, #d98f35 100%);
-  --shadow: 0 30px 70px -32px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 220, 170, 0.07) inset;
-  --shadow-soft: 0 16px 36px -24px rgba(0, 0, 0, 0.9);
+  --grad: linear-gradient(120deg, #ecd39a 0%, #d7b06a 55%, #b88943 100%);
+  --shadow: 0 28px 70px -30px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --shadow-soft: 0 14px 34px -24px rgba(0, 0, 0, 0.85);
 }
 
 /* Градиент кнопок для остальных палитр — следует их акценту */
@@ -3919,9 +3919,15 @@ body { padding-bottom: env(safe-area-inset-bottom, 0px); }
   --accent-3: var(--accent);
 }
 
-/* 3. Фон: тёплый по умолчанию, тонированный для остальных палитр */
+/* 3. Фон: нейтральный по умолчанию, тонированный для палитр */
 html:not([data-palette]) body,
-html[data-palette="graphite"] body,
+html[data-palette="graphite"] body {
+  background:
+    radial-gradient(1100px 640px at 14% -12%, rgba(215, 176, 106, 0.07), transparent 62%),
+    radial-gradient(900px 560px at 88% 10%, rgba(255, 255, 255, 0.04), transparent 66%),
+    radial-gradient(900px 600px at 50% 120%, rgba(215, 176, 106, 0.03), transparent 70%),
+    linear-gradient(180deg, #141413 0%, #0d0d0c 46%, #080807 100%) !important;
+}
 html[data-palette="amber"] body {
   background:
     radial-gradient(1100px 640px at 14% -12%, rgba(240, 179, 90, 0.13), transparent 62%),
@@ -4054,31 +4060,31 @@ html[data-palette="rose"] body {
 }
 
 .switch__track {
-  background: rgba(255, 255, 255, 0.10);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 .switch__track::after {
-  background: #f5f1ea;
+  background: #f3f1ed;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 .switch input:checked + .switch__track {
-  background: var(--grad);
-  border-color: var(--accent);
-  box-shadow: 0 4px 14px -6px var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 78%, #000);
+  border-color: color-mix(in srgb, var(--accent) 88%, #fff);
+  box-shadow: none;
 }
-.switch input:checked + .switch__track::after { background: #1a1410; }
+.switch input:checked + .switch__track::after { background: #fffaf2; }
 .switch input:focus-visible + .switch__track { outline-color: var(--accent-2); }
 
 .setting-toggle__input[type="checkbox"] {
-  background: rgba(255, 255, 255, 0.10);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
 }
-.setting-toggle__input[type="checkbox"]::after { background: #f5f1ea; }
+.setting-toggle__input[type="checkbox"]::after { background: #f3f1ed; }
 .setting-toggle__input[type="checkbox"]:checked {
-  background: var(--grad);
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 78%, #000);
+  border-color: color-mix(in srgb, var(--accent) 88%, #fff);
 }
-.setting-toggle__input[type="checkbox"]:checked::after { background: #1a1410; }
+.setting-toggle__input[type="checkbox"]:checked::after { background: #fffaf2; }
 .setting-toggle__input[type="checkbox"]:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); }
 .setting-toggle--inline { background: rgba(255, 255, 255, 0.04); }
 
