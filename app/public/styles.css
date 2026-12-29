@@ -4273,3 +4273,23 @@ body.page--room .stage .tiles { min-height: 0 !important; }
 .stat { background: rgba(255, 255, 255, 0.035); border-color: var(--line); }
 .request { background: rgba(255, 255, 255, 0.035); }
 .snow-cap { filter: drop-shadow(0 2px 2px rgba(200, 225, 250, 0.09)); }
+
+/* 14. Topbar: меньше пустоты под гирляндой */
+.topbar { padding-top: 44px !important; padding-bottom: 10px !important; gap: 10px 14px !important; align-items: center !important; }
+@media (max-width: 720px) { .topbar { padding-top: 42px !important; } }
+@media (max-width: 520px) { .topbar { padding-top: 40px !important; padding-bottom: 8px !important; } }
+@media (max-width: 420px) { .topbar { padding-top: 38px !important; } }
+.topbar__status { gap: 8px; }
+.brand__mark { width: 40px; height: 40px; border-radius: 12px; }
+.brand__name { font-size: 1.1rem; }
+.room-title { font-size: 1.18rem; margin: 0; letter-spacing: -0.01em; }
+#roomMeta { margin: 1px 0 0; font-size: .76rem; }
+.stage__sub { margin: 0; }
+
+/* 15. Room head / scene compact */
+.card--room-head { padding: 14px 18px; }
+.stage { padding: 16px 18px; }
+@media (max-width: 680px) {
+  .card--room-head { padding: 12px 14px; }
+  .stage { padding: 14px; }
+}
