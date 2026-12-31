@@ -31,6 +31,7 @@ const els = {
 
 let rooms = [];
 let myRoom = null;
+let myRooms = [];
 let isAdmin = false;
 let loadingRoom = false;
 let chatKeyRaw = '';
@@ -141,7 +142,8 @@ function renderRooms() {
 function renderMyRoom() {
   if (!els.publicRoomInfo || !els.publicRoomEmpty) return;
   els.publicRoomInfo.replaceChildren();
-  if (!myRoom) {
+  const list = Array.isArray(myRooms) ? myRooms : (myRoom ? [myRoom] : []);
+  if (!list.length) {
     els.publicRoomEmpty.hidden = false;
     els.publicRoomInfo.hidden = true;
     if (els.publicCreateRoomBtn) { els.publicCreateRoomBtn.disabled = false; els.publicCreateRoomBtn.textContent = 'Создать комнату'; }
@@ -149,8 +151,12 @@ function renderMyRoom() {
   }
   els.publicRoomEmpty.hidden = true;
   els.publicRoomInfo.hidden = false;
-  els.publicRoomInfo.appendChild(roomCard(myRoom, { admin: false }));
-  if (els.publicCreateRoomBtn) { els.publicCreateRoomBtn.disabled = true; els.publicCreateRoomBtn.textContent = 'Комната уже создана'; }
+  for (const room of list) els.publicRoomInfo.appendChild(roomCard(room, { admin: false }));
+  if (els.publicCreateRoomBtn) {
+    const limitReached = list.length >= 5;
+    els.publicCreateRoomBtn.disabled = limitReached;
+    els.publicCreateRoomBtn.textContent = limitReached ? 'Лимит 5 комнат' : 'Создать комнату';
+  }
 }
 
 function fmtTs(ts) {
@@ -174,6 +180,19 @@ function renderSuggestions() {
         h('div', { class: 'room-row__actions' }, delBtn),
       )
     );
+  }
+}
+
+async function loadMyRooms({ silent = false } = {}) {
+  try {
+    const { res, data } = await api('/api/host/my-rooms');
+    if (!res.ok) return;
+    myRooms = Array.isArray(data?.rooms) ? data.rooms : [];
+    myRoom = myRooms[0] || null;
+    if (myRooms.length) await ensureChatKey();
+    renderMyRoom();
+  } catch {
+    if (!silent) { /* ignore */ }
   }
 }
 
@@ -216,8 +235,10 @@ async function loadMe() {
     if (!res.ok) { showLogin(); renderMyRoom(); return; }
     isAdmin = !!data?.admin;
     myRoom = data?.room?.active ? data.room : null;
+    myRooms = myRoom ? [myRoom] : [];
     if (myRoom) await ensureChatKey();
     renderMyRoom();
+    try { await loadMyRooms(); } catch {}
     if (isAdmin) { showDashboard(); await Promise.all([loadRooms({ silent: true }), loadSuggestions({ silent: true })]); }
     else showLogin();
   } catch {
@@ -275,12 +296,13 @@ async function createRoom({ maxParticipants, admin = false, persistent = false, 
   if (res.status === 201 && data?.room) {
     await ensureChatKey();
     if (admin) { toast('Комната создана', 'ok'); await loadRooms({ silent: true }); }
-    else { myRoom = data.room; renderMyRoom(); toast('Комната создана. Ссылка готова.', 'ok'); announce('Комната создана. Ссылка готова.'); }
+    else { myRoom = data.room; myRooms = [data.room, ...(myRooms||[])].filter((r,i,a)=>a.findIndex(x=>x.id===r.id)===i); renderMyRoom(); toast('Комната создана. Ссылка готова.', 'ok'); announce('Комната создана. Ссылка готова.'); loadMyRooms?.().catch(()=>{}); }
     return;
   }
   if (res.status === 400 && data?.error === 'bad_limit') { toast(data?.message || 'Некорректный лимит участников (2–50).', 'error'); return; }
   if (res.status === 409) {
-    if (data?.error === 'owner_room_exists' && data?.room) { myRoom = data.room; renderMyRoom(); toast('У вас уже есть активная комната', 'info'); return; }
+    if (data?.error === 'owner_room_exists' && data?.room) { myRoom = data.room; myRooms = [data.room]; renderMyRoom(); toast('У вас уже есть активная комната', 'info'); return; }
+    if (data?.error === 'owner_room_limit') { toast(data?.message || 'Можно создать не больше 5 комнат', 'error'); return; }
     if (admin) await loadRooms({ silent: true });
     const msg = data?.error === 'room_limit' ? 'Достигнут лимит комнат на сервере' : 'Комната уже существует';
     toast(msg, 'info');
@@ -303,9 +325,9 @@ if (els.createRoomBtn) {
 if (els.publicCreateRoomBtn) {
   els.publicCreateRoomBtn.addEventListener('click', async () => {
     els.publicCreateRoomBtn.disabled = true; els.publicCreateRoomBtn.setAttribute('aria-busy', 'true');
-    try { await createRoom({ maxParticipants: Number(els.publicRoomLimitSelect?.value || 4), admin: false, persistent: !!document.getElementById('publicRoomPersistent')?.checked, open: !!document.getElementById('publicRoomOpen')?.checked }); }
+    try { await createRoom({ maxParticipants: Number(els.publicRoomLimitSelect?.value || 4), admin: false, persistent: !!document.getElementById('publicRoomPersistent')?.checked, open: !!document.getElementById('publicRoomOpen')?.checked }); await loadMyRooms({ silent: true }); }
     catch { toast('Нет связи с сервером. Попробуйте ещё раз.', 'error'); }
-    finally { els.publicCreateRoomBtn.disabled = false; els.publicCreateRoomBtn.removeAttribute('aria-busy'); if (myRoom) { els.publicCreateRoomBtn.disabled = true; } }
+    finally { els.publicCreateRoomBtn.disabled = false; els.publicCreateRoomBtn.removeAttribute('aria-busy'); renderMyRoom(); }
   });
 }
 
@@ -374,7 +396,7 @@ async function handleRoomActionClick(e) {
       const { res } = await api(`/api/host/room?roomId=${encodeURIComponent(roomId)}&delete=1`, { method: 'DELETE' });
       if (res.ok || res.status === 404) {
         toast('Комната удалена', 'ok');
-        if (btn.dataset.scope === 'mine') { myRoom = null; renderMyRoom(); }
+        if (btn.dataset.scope === 'mine') { myRooms = (myRooms||[]).filter(r=>r.id!==id); myRoom = myRooms[0] || null; renderMyRoom(); loadMyRooms?.().catch(()=>{}); }
         else await loadRooms({ silent: true });
       } else toast('Не удалось удалить комнату', 'error');
     } catch { toast('Нет связи с сервером', 'error'); }

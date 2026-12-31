@@ -262,14 +262,28 @@ export class RoomManager {
     return null;
   }
 
+  countRoomsByOwner(ownerId) {
+    if (typeof ownerId !== 'string' || !ownerId) return 0;
+    let n = 0;
+    for (const room of this.rooms.values()) if (room.ownerId === ownerId) n += 1;
+    return n;
+  }
+
+  listRoomsByOwner(ownerId) {
+    if (typeof ownerId !== 'string' || !ownerId) return [];
+    const out = [];
+    for (const room of this.rooms.values()) if (room.ownerId === ownerId) out.push(this.roomSummary(room));
+    return out.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  }
+
   createRoom(maxParticipants, { ownerId = null, persistent = false, open = false } = {}) {
     if (this.rooms.size >= 20) {
       throw new RoomError('ROOM_LIMIT', 'Слишком много активных комнат (макс. 20)');
     }
     if (ownerId) {
-      const existing = this.getRoomByOwner(ownerId);
-      if (existing) {
-        throw new RoomError('OWNER_ROOM_EXISTS', 'У вас уже есть активная комната');
+      const count = this.countRoomsByOwner(ownerId);
+      if (count >= 5) {
+        throw new RoomError('OWNER_ROOM_LIMIT', `Можно создать не больше 5 комнат (у вас уже ${count})`);
       }
     }
     let max = this.config.maxParticipants;

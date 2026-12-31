@@ -559,6 +559,14 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
         return;
       }
 
+      if (pathname === '/api/host/my-rooms') {
+        if (method !== 'GET') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
+        const owner = getOwner(req);
+        if (!owner) { sendJson(res, 401, { error: 'unauthorized' }); return; }
+        sendJson(res, 200, { rooms: rooms.listRoomsByOwner(owner.ownerId) });
+        return;
+      }
+
       if (pathname === '/api/host/room') {
         if (method === 'GET') {
           const admin = isHost(req);
@@ -706,12 +714,6 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
             const token = signOwner(config.sessionSecret, ownerId);
             setOwnerCookie(req, res, token);
             owner = { ownerId };
-          } else {
-            const existing = rooms.getRoomByOwner(owner.ownerId);
-            if (existing) {
-              sendJson(res, 409, { error: 'owner_room_exists', room: rooms.roomSummary(existing) });
-              return;
-            }
           }
         }
         try {
@@ -727,12 +729,8 @@ export function createHttpHandler({ config, rooms, limiter, createLimiter = null
             sendJson(res, 400, { error: 'bad_limit', message: err.message });
             return;
           }
-          if (err instanceof RoomError && (err.code === 'ROOM_EXISTS' || err.code === 'ROOM_LIMIT' || err.code === 'OWNER_ROOM_EXISTS')) {
-            const payload = { error: err.code.toLowerCase() };
-            if (err.code === 'OWNER_ROOM_EXISTS' && owner) {
-              const existing = rooms.getRoomByOwner(owner.ownerId);
-              if (existing) payload.room = rooms.roomSummary(existing);
-            }
+          if (err instanceof RoomError && (err.code === 'ROOM_EXISTS' || err.code === 'ROOM_LIMIT' || err.code === 'OWNER_ROOM_EXISTS' || err.code === 'OWNER_ROOM_LIMIT')) {
+            const payload = { error: err.code.toLowerCase(), message: err.message };
             sendJson(res, 409, payload);
             return;
           }
